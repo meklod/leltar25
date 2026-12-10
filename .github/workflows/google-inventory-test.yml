@@ -2,8 +2,14 @@ name: Isolated Google inventory test
 run-name: Google test · ${{ github.event_name }}
 on:
   schedule:
-    - cron: '6,21,36,51 * 10,11 12 *'
+    - cron: '6,21,36,51 * * * *'
   workflow_dispatch:
+    inputs:
+      source:
+        description: 'Trigger source'
+        type: choice
+        options: [manual, cron-job.org]
+        default: manual
   push:
     branches: [main]
     paths:
@@ -29,8 +35,7 @@ jobs:
           python - <<'PY'
           import datetime,json,os
           d=json.load(open('inventory-test/sync-status.json'))
-          today=datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-          run=not d.get('deletion_scheduled_at') and today in ('2026-12-10','2026-12-11')
+          run=not (d.get('deletion_scheduled_at') or d.get('deletion_external_at'))
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('run='+str(run).lower()+'\n')
           PY
       - uses: actions/setup-python@v5
@@ -44,10 +49,11 @@ jobs:
       - name: Real isolated Sheets import and browser test
         if: steps.gate.outputs.run == 'true'
         env:
+          TRIGGER_SOURCE: ${{ inputs.source || github.event_name }}
           SERPAPI_KEY: ${{ secrets.SERPAPI_API || secrets.SERPAPI_KEY }}
         run: python scripts/test_google_live.py
-      - name: Publish only on true scheduled run
-        if: steps.gate.outputs.run == 'true' && github.event_name == 'schedule'
+      - name: Publish on native schedule or external cron dispatch
+        if: steps.gate.outputs.run == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.source == 'cron-job.org'))
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
