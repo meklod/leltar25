@@ -191,6 +191,13 @@ html.category-modal-open{overflow:hidden;overscroll-behavior:none}html.category-
 .category-option:last-child{border-bottom:0}.category-option:active{background:var(--highlight)}.category-option[aria-pressed=true]{color:var(--gold);font-weight:750}
 .category-option-name{flex:1;min-width:0;overflow-wrap:anywhere}.category-option-count{color:var(--muted);font-size:12px;white-space:nowrap}.category-option-check{width:18px;text-align:right;color:var(--gold);font-weight:750;flex:none}
 .category-option .badge{margin:0}
+.category-option-row{display:flex;align-items:stretch;border-bottom:1px solid var(--line);min-width:0}
+.category-option-row:last-child{border-bottom:0}
+.category-option-row .category-option{flex:1;min-width:0;border-bottom:0}
+.category-drill{flex:none;display:grid;place-items:center;min-height:54px;width:48px;background:none;border:0;border-left:1px solid var(--line);color:var(--gold);font-size:23px;cursor:pointer}
+.category-drill:active{background:var(--highlight)}
+.category-option-row .category-option-check:empty{display:none}
+.category-option-row .category-option-name small{display:none}
 @media(max-width:670px){#category-sheet{inset:auto 0 0;margin:0;width:100%;height:min(88dvh,850px);border-bottom:0;border-radius:25px 25px 0 0}.category-sheet-head{padding-inline:16px}}
 @media(prefers-reduced-motion:reduce){#category-sheet[open]{animation:none}}
 .filters{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
@@ -346,7 +353,7 @@ if(typeof document!=='undefined'){
    byId('category-summary').textContent=parent?children(parent.id).length+' alkategória · '+sum(children(parent.id),counts)+' termék':active.length+' fő kategória · '+data.length+' termék';
    categorySearch.placeholder=parent?'Alkategória keresése…':'Kategória keresése…';
    categoryList.replaceChildren();
-   function choose(value){kind.value=value;render();closeCategory()}
+   function choose(value){kind.value=value;render();closeCategory();const heading=byId('results-heading');if(heading.getBoundingClientRect().top<document.querySelector('.search-area').getBoundingClientRect().bottom)heading.scrollIntoView({block:'start',behavior:'instant'})}
    function option(value,label,total,fresh,enter=null,subtitle=''){
      const b=node('button','category-option');b.type='button';
      if(enter){b.setAttribute('aria-label',label+', '+total+' termék, alkategóriák megnyitása')}
@@ -367,7 +374,13 @@ if(typeof document!=='undefined'){
    function typeOption(t,subtitle=''){return option(t,t,counts.get(t)||0,freshCounts.get(t)||0,null,subtitle)}
    function mainOption(g){
      const types=children(g.id);
-     return option(mainCategoryPrefix+g.id,g.label,sum(types,counts),sum(types,freshCounts),()=>{categoryParent=g.id;categorySearch.value='';renderCategoryList();back.focus({preventScroll:true})},types.length+' alkategória');
+     const row=node('div','category-option-row');
+     const main=option(mainCategoryPrefix+g.id,g.label,sum(types,counts),sum(types,freshCounts));
+     const drill=node('button','category-drill','›');drill.type='button';
+     drill.setAttribute('aria-label',g.label+' – alkategóriák megnyitása');
+     drill.title='Alkategóriák megnyitása';
+     drill.addEventListener('click',()=>{categoryParent=g.id;categorySearch.value='';renderCategoryList();back.focus({preventScroll:true})});
+     row.append(main,drill);return row;
    }
    if(parent){
      const types=children(parent.id);
@@ -535,7 +548,7 @@ if(typeof document!=='undefined'){
    line('Havi keresési keret (helyi számláló)',used===null?'Nincs adat':used+' / '+(lookup.limit||150),used>=150?'warn':'');
    line('Azonosításra váró cipők',Number.isInteger(lookup.pending)?String(lookup.pending):'Nincs adat');
    line('Helyi mentés',localSaved===true?'Sikeres':localSaved===false?'Nem elérhető – böngésző korlátozza':'Nincs még igazolva',localSaved===true?'ok':'warn');
-   line('Alkalmazás verziója','LELTÁR25 · 3.1 keresőfrissítés');
+   line('Alkalmazás verziója','LELTÁR25 · 3.2 közvetlen kategóriaválasztás');
    healthList.append(g);
  }
  function setSyncStatus(note=''){
