@@ -6,7 +6,7 @@ on:
       source:
         description: Trigger source
         type: choice
-        options: [manual, cron-job.org]
+        options: [manual, cron-job.org, image-backfill]
         default: manual
   push:
     branches: [main, stability-20261210]
@@ -16,6 +16,7 @@ on:
       - 'scripts/shoe_lookup.py'
       - 'scripts/image_lookup.py'
       - 'scripts/product_lookup.py'
+      - 'scripts/backfill_images.py'
       - 'scripts/test_stability.py'
       - 'scripts/test_browser_stability.py'
       - 'index.html'
@@ -28,7 +29,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,8 +49,14 @@ jobs:
           python scripts/test_browser_stability.py
       - name: Import and validate source workbook
         id: sync
-        run: python scripts/sync_inventory.py
+        run: |
+          if [ "$IMAGE_BACKFILL" = true ]; then
+            python scripts/backfill_images.py
+          else
+            python scripts/sync_inventory.py
+          fi
         env:
+          IMAGE_BACKFILL: ${{ (github.event_name == 'workflow_dispatch' && inputs.source == 'image-backfill') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Run one-time image backfill:')) }}
           SERPAPI_KEY: ${{ secrets.SERPAPI_API || secrets.SERPAPI_KEY }}
       - name: Record actual run status
         if: always() && github.ref_name == 'main'
