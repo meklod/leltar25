@@ -98,7 +98,9 @@ def lookup_rows(items, previous_snapshot, now, safe_link):
     cooldown=recent(last_error,now,dt.timedelta(hours=6))
     result_status="not_needed" if token else "not_configured"
     pending=0
-    for row in items:
+    attempted_codes=set()
+    ordered=sorted(items,key=lambda row:(not bool(row.get("new")),cache.get(compact(row.get("title","")),{}).get("checked") or ""))
+    for row in ordered:
         if row.get("cat")!="Cipők": continue
         sku=row["title"]
         code=compact(sku)
@@ -109,8 +111,10 @@ def lookup_rows(items, previous_snapshot, now, safe_link):
         if row.get("model") and (row.get("links") or row.get("lookup_url")): continue
         pending+=1
         if not token or attempted>=3 or cooldown: continue
-        if entry.get("status") in ("no_match","error") and recent(entry.get("checked"),now,dt.timedelta(days=7) if entry["status"]=="no_match" else dt.timedelta(hours=6)):
+        if code in attempted_codes:continue
+        if entry.get("status")=="error" and recent(entry.get("checked"),now,dt.timedelta(hours=6)):
             continue
+        attempted_codes.add(code)
         attempted+=1
         usage+=1
         stamp=now.isoformat(timespec="seconds")

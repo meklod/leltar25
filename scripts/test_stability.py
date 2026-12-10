@@ -155,6 +155,12 @@ class SearchTests(unittest.TestCase):
             state=shoes.lookup_rows([shoe()],{"shoe_lookup":{"month":"2026-12","count":150}},NOW,inv.safe_link)
             self.assertEqual(state["result"],"ok");self.assertEqual(state["count"],151)
             self.assertIsNone(state["limit"]);request.assert_called_once()
+    def test_no_match_retries_next_sync(self):
+        cache={shoes.compact("DD1391-100"):{"status":"no_match","checked":NOW.isoformat()}}
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}),patch.object(shoes.urllib.request,"urlopen") as request:
+            request.return_value.__enter__.return_value.read.return_value=b'{"organic_results":[]}'
+            state=shoes.lookup_rows([shoe()],{"shoe_lookup":{"cache":cache}},NOW+dt.timedelta(minutes=15),inv.safe_link)
+            self.assertEqual(state["count"],1);request.assert_called_once()
     def test_global_cooldown_and_cache(self):
         rows=[shoe(),shoe(row=2,sku="XX1234-100"),shoe(row=3,sku="YY1234-100")]
         cache={shoes.compact("YY1234-100"):{"model":"Known shoe","url":"https://example.org/p"}}
@@ -248,6 +254,17 @@ class ProductLookupTests(unittest.TestCase):
     def test_no_model_no_guess(self):
         row=tech(model="Generic 1500W 4L")
         self.assertEqual(products.model_code(row),"")
+    def test_retry_next_sync_and_fair_order(self):
+        a=tech(model="Samsung WW90T554DAE")
+        b=tech(model="Samsung WW90T554DBE")
+        calls=[]
+        def search(r,token):calls.append(r["model"]);return []
+        q=self.quota()
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+            state=products.enrich_products([a,b],{},q,NOW,search,lambda u:None,per_run=1)
+            state=products.enrich_products([a,b],{"product_lookup":state},q,NOW+dt.timedelta(minutes=15),search,lambda u:None,per_run=1)
+            products.enrich_products([a,b],{"product_lookup":state},q,NOW+dt.timedelta(minutes=30),search,lambda u:None,per_run=1)
+        self.assertEqual(calls,[a["model"],b["model"],a["model"]])
     def test_retry_and_cooldown(self):
         row=tech(model="Samsung WW90T554DAE")
         q=self.quota()

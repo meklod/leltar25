@@ -20,6 +20,7 @@ def progress(snapshot):
 def main():
     deadline = time.monotonic() + 20 * 60
     previous = progress(read_snapshot())
+    stagnant_batches = 0
     for batch in range(1, 31):
         if time.monotonic() >= deadline:
             print("Backfill time safety boundary reached; normal scheduled sync remains active.", flush=True)
@@ -43,6 +44,10 @@ def main():
             break
         if searches <= 0 and found <= before_found:
             print("No more currently eligible work; remaining rows need better identifiers or a later retry.", flush=True)
+            break
+        stagnant_batches = stagnant_batches + 1 if found <= before_found else 0
+        if stagnant_batches >= 3:
+            print("Three consecutive batches without new images; stopping bulk retries. Scheduled sync remains active.", flush=True)
             break
         previous = (total, found, month, used)
     data = read_snapshot()

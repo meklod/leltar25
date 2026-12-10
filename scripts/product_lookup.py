@@ -98,13 +98,16 @@ def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,
     cooldown=recent(quota.get("last_error_at"),now,dt.timedelta(hours=6))
     result="not_needed" if token else "not_configured"
     for r in items:apply(r,cache.get(identity(r),{}))
-    # New rows first, then never-attempted rows, then retry old misses.
-    candidates=sorted(items,key=lambda r:(not bool(r.get("new")),identity(r) in cache))
+    # New rows first; within each group retry oldest or never checked first.
+    attempted_keys=set()
+    candidates=sorted(items,key=lambda r:(not bool(r.get("new")),cache.get(identity(r),{}).get("checked") or ""))
     for row in candidates:
         key=identity(row);entry=cache.get(key,{})
         if complete(row) or not model_code(row):continue
         if not token or cooldown or attempted>=per_run:continue
-        if recent(entry.get("checked"),now,dt.timedelta(hours=6) if entry.get("status")=="error" else dt.timedelta(days=7)):continue
+        if key in attempted_keys:continue
+        if entry.get("status")=="error" and recent(entry.get("checked"),now,dt.timedelta(hours=6)):continue
+        attempted_keys.add(key)
         attempted+=1;used+=1;quota["count"]=used;quota["last_attempt_at"]=stamp
         try:
             hits=choose(row,search_fn(row,token))
