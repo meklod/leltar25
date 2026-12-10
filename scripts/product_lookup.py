@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 import unicodedata
 from shoe_lookup import compact, sku_match, site_identity, domain, recent
-from image_lookup import https_url, usable_image, lookup_page
+from image_lookup import https_url, usable_image, lookup_page, reject_preview
 
 PER_RUN=6
 MAKERS=("midea.com","bosch-home.com","bosch.com","bauknecht.de","beko.com","samsung.com","lg.com","philips.com","electrolux.com","makita.com","makita.hu","grundig.com","ariete.net","nike.com","adidas.com","puma.com","sony.com","hisense.com","haier.com","whirlpool.com","gorenje.com","asus.com","lenovo.com","hp.com","dell.com","acer.com","jbl.com")
@@ -31,6 +31,7 @@ def model_code(row):
         return tokens[0]+" "+tokens[-1]
     for n,token in enumerate(tokens):
         code=compact(token)
+        if re.fullmatch(r"\d+(?:dbos|db|pcs|pack|kg|cm|mm|w|kw|liter|l|v|mah|hz|m|inch)(?:\d+(?:cm|mm|m|kg|db))?",code) or re.fullmatch(r"\d+(?:x\d+)+(?:m|cm|mm)?",code):continue
         if len(code)>=5 and re.search(r"[a-z]",code) and re.search(r"\d",code) and not re.fullmatch(r"\d+(?:l|liter|kg|w|kw|cm|mm|db|v|mah|hz|inch)",code):
             return token
         if n>0 and token.isdigit() and len(token)>=4 and n+1<len(tokens) and re.fullmatch(r"[A-Za-z]{2,6}",tokens[n+1]):
@@ -50,7 +51,7 @@ def choose(row,results):
         if not isinstance(hit,dict):continue
         title=str(hit.get("title",""))
         link=https_url(hit.get("link"))
-        if not link or not exact_code(code,title):continue
+        if not link or reject_preview(row,link,hit.get("thumbnail")) or not exact_code(code,title):continue
         host=domain(link)
         path=urllib.parse.unquote(urllib.parse.urlsplit(link).path)
         if path in ("","/") or re.search(r"/(?:search|category|collections?|catalog|forum|blog)(?:/|$)",path,re.I):continue
@@ -95,11 +96,12 @@ def choose_image(row,results):
         if not isinstance(hit,dict):continue
         link=https_url(hit.get("link"))
         title=str(hit.get("title",""))
-        if not link:continue
+        if not link or reject_preview(row,link,hit.get("original") or hit.get("thumbnail")):continue
         exact=bool(code and exact_code(code,title))
         overlap=terms & words(title)
         # Approximate matches need at least two meaningful descriptive words.
-        if not exact and (len(terms)<2 or len(overlap)<2 or len(overlap)/len(terms)<0.6):continue
+        # Approximate photos are not published as real product photos.
+        if not exact:continue
         image=usable_image(hit.get("original"),link) or usable_image(hit.get("thumbnail"),link)
         if image:candidates.append((exact,len(overlap),link,image))
     if not candidates:return None
@@ -115,6 +117,7 @@ def search_images(row,token):
     return result.get("images_results",[])
 
 def apply(row,entry):
+    if entry.get("confidence")=="image_approximate" or reject_preview(row,entry.get("source") or entry.get("link"),entry.get("image_url")):return
     link=https_url(entry.get("link"))
     if link and not row.get("links") and not row.get("lookup_url"):row["lookup_url"]=link
     image=usable_image(entry.get("image_url"),link or "")
@@ -138,6 +141,10 @@ def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,
     # Preserve cached successful matches for active identities only.
     active={identity(r) for r in items}
     cache={k:v for k,v in old.items() if k in active and isinstance(v,dict)}
+    for row in items:
+        k=identity(row);entry=cache.get(k,{})
+        if entry.get("confidence")=="image_approximate" or reject_preview(row,entry.get("source") or entry.get("link"),entry.get("image_url")):
+            cache.pop(k,None)
     token=os.environ.get("SERPAPI_KEY","").strip()
     stamp=now.isoformat(timespec="seconds")
     used=int(quota.get("count",0))
@@ -152,7 +159,7 @@ def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,
     candidates=sorted(items,key=lambda r:(not bool(r.get("new")),cache.get(identity(r),{}).get("checked") or ""))
     for row in candidates:
         key=identity(row);entry=cache.get(key,{})
-        use_images=bool(image_search_fn and not row.get("image_url") and (not model_code(row) or entry.get("status") in ("no_match","link_only")))
+        use_images=bool(image_search_fn and model_code(row) and not row.get("image_url") and entry.get("status") in ("no_match","link_only"))
         if complete(row) or (not model_code(row) and not use_images):continue
         if not token or cooldown or attempted>=per_run:continue
         if key in attempted_keys:continue
@@ -179,7 +186,7 @@ def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,
                 except Exception:preview=None
                 image=usable_image(preview.get("url"),link) if isinstance(preview,dict) else None
                 if not image:image=usable_image(hit.get("thumbnail"),link)
-                if image:
+                if image and not reject_preview(row,link,image):
                     current.update({"link":link,"image_url":image,"source":https_url(preview.get("source")) or link if isinstance(preview,dict) else link,"status":"matched"})
                     break
             if hits and current["status"]!="matched":current["status"]="link_only"

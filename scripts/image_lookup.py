@@ -206,6 +206,15 @@ def verified_model(row):
             if re.search(r"(?<![A-Z0-9])"+re.escape(code)+r"(?![A-Z0-9])",model):return entry
     return None
 
+# Audit exclusions: keep original spreadsheet links intact, but never reuse these
+# sources for previews of the specified item.
+REJECTED_PREVIEWS = [["12DB-OS, 40CM-80CM","facebook.com"],["G01, 21,6V, BONTATLAN,","mirevaldo.com"],["EC-11-BK","ec-10-"],["IH2306-614","930974/"],["ELECTROLUX EP71UB14DB","vega.am"],["MAKITA DC10WA TÖLTŐ+ BL1013 AKKU","szerszamoutlet.hu"],["SONOFF TRVZB","versatile-thermostat.org"],["VOV VCF-5757EF-INOX","vcf5757ef-w"],["KBS-52143","youtube.com"],["FG2305ULB","fccid.io"],["II6292-006","instagram.com"],["DC0774-107","pinterest.com"]]
+def reject_preview(row,source="",image=""):
+    label=(row.get("title","")+" "+row.get("model","")).casefold()
+    combined=(str(source)+" "+str(image)).casefold()
+    if any(token in combined for token in ("facebook.com/","instagram.com/","youtube.com/","pinterest.com/","opengraph-image","/user-manual/")):return True
+    return any(model.casefold() in label and fragment.casefold() in combined for model,fragment in REJECTED_PREVIEWS)
+
 def sources(row,shoe_cache):
     links=list(row.get("links",[]))
     if row.get("lookup_url"):links.append(row["lookup_url"])
@@ -213,7 +222,7 @@ def sources(row,shoe_cache):
         sku=re.sub(r"[^a-z0-9]","",row.get("title","").lower())
         known=shoe_cache.get(sku,{})
         if known.get("model") and known.get("url"):links.append(known["url"])
-    return list(dict.fromkeys(u for raw in links if (u:=https_url(raw))))[:4]
+    return list(dict.fromkeys(u for raw in links if (u:=https_url(raw)) and not reject_preview(row,u)))[:4]
 
 def enrich_images(items,previous,shoe_state,now,fetch=lookup_page,limit=MAX_PER_RUN):
     old=previous.get("image_lookup",{}).get("cache",{})
@@ -247,7 +256,7 @@ def enrich_images(items,previous,shoe_state,now,fetch=lookup_page,limit=MAX_PER_
         for u in urls:
             entry=cache.get(u,{})
             image=usable_image(entry.get("url"),u)
-            if image:
+            if image and not reject_preview(row,entry.get("source") or u,image):
                 row["image_url"]=image;row["image_source"]=https_url(entry.get("source")) or u;found+=1;break
     print(f"Product previews: {found}/{len(items)}; {len(tasks)} source pages checked; no extra API credits.",flush=True)
     return {"cache":cache,"found":found,"total":len(items),"attempted":len(tasks),"checked_at":stamp}

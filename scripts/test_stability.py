@@ -276,12 +276,21 @@ class ProductLookupTests(unittest.TestCase):
     def test_descriptive_image_fallback(self):
         row=tech(model="Waterman Carene Marine Amber GT")
         hit={"title":"Waterman Carene Marine Amber GT pen","link":"https://shop.example/pen","original":"https://cdn.example/pen.jpg"}
-        self.assertEqual(products.choose_image(row,[hit])["confidence"],"image_approximate")
+        self.assertIsNone(products.choose_image(row,[hit]))
         self.assertIsNone(products.choose_image(row,[{**hit,"title":"Other generic pen"}]))
         with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
             products.enrich_products([row],{},self.quota(),NOW,image_search_fn=lambda r,t:[hit])
-        self.assertEqual(row["image_url"],hit["original"])
-        self.assertEqual(row["image_confidence"],"approximate")
+        self.assertNotIn("image_url",row)
+    def test_quantity_is_not_model_code(self):
+        row=tech(title="GUMIPÓK SZETT",model="12DB-OS, 40CM-80CM")
+        self.assertEqual(products.model_code(row),"")
+        self.assertTrue(images.reject_preview(row,"https://www.facebook.com/example"))
+    def test_known_bad_source_not_reused(self):
+        row=tech(title="AKKUS PORSZÍVÓ",model="G01, 21,6V, BONTATLAN,")
+        row["links"]=["https://mirevaldo.com/ro/products/heissluftfritteuse"]
+        self.assertEqual(images.sources(row,{}),[])
+        products.apply(row,{"link":row["links"][0],"image_url":"https://cdn.example/airfryer.jpg"})
+        self.assertNotIn("image_url",row)
     def test_generated_illustration_only_for_unlinked_item(self):
         row=tech(title="MUNKAVÉDELMI CIPŐ",model="CERVA YUWILL MF ESD, S1P SANDAL,")
         products.apply_generated(row)
