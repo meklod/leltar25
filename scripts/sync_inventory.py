@@ -1,3 +1,4 @@
+import os
 """Import the public Google workbook and atomically publish a validated catalogue."""
 import datetime as dt
 import io
@@ -12,7 +13,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 from shoe_lookup import compact, lookup_rows
 from image_lookup import enrich_images
-from product_lookup import enrich_products
+from product_lookup import enrich_products, search_images
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "catalog-live.json"
@@ -176,7 +177,8 @@ def main():
     prior_quota=previous_snapshot.get("shoe_lookup",{})
     prior_used=int(prior_quota.get("count",0)) if prior_quota.get("month")==NOW.strftime("%Y-%m") else 0
     lookup_state=lookup_rows(sorted(items,key=lambda r:not r.get("new")),previous_snapshot,NOW,safe_link)
-    remaining=max(0,6-(lookup_state["count"]-prior_used))
+    batch_size=18 if os.environ.get("IMAGE_BACKFILL")=="true" else 6
+    remaining=max(0,batch_size-(lookup_state["count"]-prior_used))
     try:
         image_state=enrich_images(items,previous_snapshot,lookup_state,NOW)
     except Exception:
@@ -184,7 +186,7 @@ def main():
         image_state=previous_snapshot.get("image_lookup",{})
         print("Optional product previews unavailable; inventory retained.",flush=True)
     try:
-        product_state=enrich_products(items,previous_snapshot,lookup_state,NOW,per_run=remaining)
+        product_state=enrich_products(items,previous_snapshot,lookup_state,NOW,per_run=remaining,image_search_fn=search_images)
     except Exception:
         product_state=previous_snapshot.get("product_lookup",{})
         print("Optional product lookup unavailable; inventory retained.",flush=True)

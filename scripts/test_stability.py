@@ -273,6 +273,15 @@ class ProductLookupTests(unittest.TestCase):
             state=products.enrich_products([row],{},q,NOW,fail,lambda u:None)
             state2=products.enrich_products([row],{"product_lookup":state},q,NOW+dt.timedelta(minutes=15),fail,lambda u:None)
         self.assertEqual(q["count"],3);self.assertEqual(state2["result"],"cooldown")
+    def test_descriptive_image_fallback(self):
+        row=tech(model="Waterman Carene Marine Amber GT")
+        hit={"title":"Waterman Carene Marine Amber GT pen","link":"https://shop.example/pen","original":"https://cdn.example/pen.jpg"}
+        self.assertEqual(products.choose_image(row,[hit])["confidence"],"image_approximate")
+        self.assertIsNone(products.choose_image(row,[{**hit,"title":"Other generic pen"}]))
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+            products.enrich_products([row],{},self.quota(),NOW,image_search_fn=lambda r,t:[hit])
+        self.assertEqual(row["image_url"],hit["original"])
+        self.assertEqual(row["image_confidence"],"approximate")
     def test_existing_link_retained(self):
         row=tech(model="Samsung WW90T554DAE")
         row["links"]=["https://original.example/p"]

@@ -6,6 +6,7 @@ import os
 import re
 import urllib.parse
 import urllib.request
+import unicodedata
 from shoe_lookup import compact, sku_match, site_identity, domain, recent
 from image_lookup import https_url, usable_image, lookup_page
 
@@ -75,6 +76,44 @@ def search(row,token):
     if result.get("error"):raise RuntimeError("Search provider rejected request")
     return result.get("organic_results",[])
 
+def descriptive_query(row):
+    if row.get("cat")=="Cipők":return row.get("title","")+" sneakers"
+    model=row.get("model","").split(",")[0].strip()
+    return (model+" "+row.get("title","")).strip()[:180]
+
+def words(value):
+    clean=unicodedata.normalize("NFKD",str(value).casefold())
+    clean="".join(c for c in clean if not unicodedata.combining(c))
+    return set(re.findall(r"[a-z0-9]{3,}",clean))
+
+def choose_image(row,results):
+    code=model_code(row)
+    model=row.get("model","").split(",")[0].strip()
+    terms=words(model)-{"eredeti","dobozos","dobozaban","generic","termek","uj","fekete","feher","piros"}
+    candidates=[]
+    for hit in results[:30]:
+        if not isinstance(hit,dict):continue
+        link=https_url(hit.get("link"))
+        title=str(hit.get("title",""))
+        if not link:continue
+        exact=bool(code and exact_code(code,title))
+        overlap=terms & words(title)
+        # Approximate matches need at least two meaningful descriptive words.
+        if not exact and (len(terms)<2 or len(overlap)<2 or len(overlap)/len(terms)<0.6):continue
+        image=usable_image(hit.get("original"),link) or usable_image(hit.get("thumbnail"),link)
+        if image:candidates.append((exact,len(overlap),link,image))
+    if not candidates:return None
+    exact,_,link,image=max(candidates,key=lambda x:(x[0],x[1]))
+    return {"link":link,"image_url":image,"source":link,"confidence":"image_exact" if exact else "image_approximate","status":"matched"}
+
+def search_images(row,token):
+    params={"engine":"google_images","q":descriptive_query(row),"hl":"en","gl":"us","api_key":token}
+    req=urllib.request.Request("https://serpapi.com/search.json?"+urllib.parse.urlencode(params),headers={"User-Agent":"LELTAR25 inventory sync/3.8"})
+    with urllib.request.urlopen(req,timeout=15) as response:
+        result=json.loads(response.read(4*1024*1024))
+    if result.get("error"):raise RuntimeError("Search provider rejected request")
+    return result.get("images_results",[])
+
 def apply(row,entry):
     link=https_url(entry.get("link"))
     if link and not row.get("links") and not row.get("lookup_url"):row["lookup_url"]=link
@@ -82,11 +121,12 @@ def apply(row,entry):
     if image and not row.get("image_url"):
         row["image_url"]=image
         row["image_source"]=https_url(entry.get("source")) or link
+        if entry.get("confidence")=="image_approximate":row["image_confidence"]="approximate"
 
 def complete(row):
     return bool(row.get("image_url") and (row.get("links") or row.get("lookup_url")))
 
-def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,per_run=PER_RUN):
+def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,per_run=PER_RUN,image_search_fn=None):
     old=previous.get("product_lookup",{}).get("cache",{})
     # Preserve cached successful matches for active identities only.
     active={identity(r) for r in items}
@@ -103,13 +143,20 @@ def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,
     candidates=sorted(items,key=lambda r:(not bool(r.get("new")),cache.get(identity(r),{}).get("checked") or ""))
     for row in candidates:
         key=identity(row);entry=cache.get(key,{})
-        if complete(row) or not model_code(row):continue
+        use_images=bool(image_search_fn and not row.get("image_url") and (not model_code(row) or entry.get("status") in ("no_match","link_only")))
+        if complete(row) or (not model_code(row) and not use_images):continue
         if not token or cooldown or attempted>=per_run:continue
         if key in attempted_keys:continue
         if entry.get("status")=="error" and recent(entry.get("checked"),now,dt.timedelta(hours=6)):continue
         attempted_keys.add(key)
         attempted+=1;used+=1;quota["count"]=used;quota["last_attempt_at"]=stamp
         try:
+            if use_images:
+                match=choose_image(row,image_search_fn(row,token))
+                cache[key]={**entry,"checked":stamp,"status":"no_match",**(match or {})}
+                quota["last_success_at"]=stamp;quota["last_error_at"]=None;result="ok"
+                apply(row,cache[key])
+                continue
             hits=choose(row,search_fn(row,token))
             quota["last_success_at"]=stamp;quota["last_error_at"]=None;result="ok"
             current={**entry,"checked":stamp,"status":"no_match"}

@@ -21,7 +21,8 @@ def main():
     deadline = time.monotonic() + 20 * 60
     previous = progress(read_snapshot())
     stagnant_batches = 0
-    for batch in range(1, 31):
+    # A bulk pass is capped at six batches, not a monthly quota.
+    for batch in range(1, 7):
         if time.monotonic() >= deadline:
             print("Backfill time safety boundary reached; normal scheduled sync remains active.", flush=True)
             break

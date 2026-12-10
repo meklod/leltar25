@@ -615,7 +615,7 @@ if(typeof document!=='undefined'){
    line('Helyi mentés',localSaved===true?'Sikeres':localSaved===false?'Nem elérhető – böngésző korlátozza':'Nincs még igazolva',localSaved===true?'ok':'warn');
    line('Termékképek',data.filter(x=>safeExternal(x.image_url)).length+' / '+data.length+' azonosított képhivatkozás');
    line('Kép vagy link nélkül',String(data.filter(x=>!x.image_url||(!x.links.length&&!x.lookup_url)).length)+' termék');
-   line('Alkalmazás verziója','LELTÁR25 · 3.7 várakozás nélküli újrakeresés');
+   line('Alkalmazás verziója','LELTÁR25 · 3.8 gyorsított képkeresés');
    healthList.append(g);
  }
  function setSyncStatus(note=''){
