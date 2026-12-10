@@ -1,11 +1,6 @@
 name: Inventory sync
 run-name: Inventory · ${{ github.event_name }} · ${{ github.ref_name }}
 on:
-  schedule:
-    - cron: '8 * * * *'
-    - cron: '23 * * * *'
-    - cron: '38 * * * *'
-    - cron: '53 * * * *'
   workflow_dispatch:
   push:
     branches: [main, stability-20261210]
