@@ -1,0 +1,127 @@
+"""Alternative product pages and previews, sharing the existing SerpAPI budget."""
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import urllib.parse
+import urllib.request
+from shoe_lookup import compact, sku_match, site_identity, domain, recent
+from image_lookup import https_url, usable_image, lookup_page
+
+LIMIT=150
+PER_RUN=3
+MAKERS=("midea.com","bosch-home.com","bosch.com","bauknecht.de","beko.com","samsung.com","lg.com","philips.com","electrolux.com","makita.com","makita.hu","grundig.com","ariete.net","nike.com","adidas.com","puma.com","sony.com","hisense.com","haier.com","whirlpool.com","gorenje.com","asus.com","lenovo.com","hp.com","dell.com","acer.com","jbl.com")
+def identity(row):
+    raw=row.get("title","") if row.get("cat")=="Cipők" else row.get("title","")+"|"+row.get("model","")
+    return hashlib.sha256(raw.casefold().strip().encode()).hexdigest()[:32]
+
+def model_code(row):
+    if row.get("cat")=="Cipők":
+        sku=row.get("title","").strip()
+        return sku if len(compact(sku))>=5 and re.search(r"\d",sku) else ""
+    prefix=re.split(r"[,;]",row.get("model",""),maxsplit=1)[0].strip()
+    tokens=re.findall(r"[A-Za-z0-9][A-Za-z0-9./+_-]*",prefix)
+    for n,token in enumerate(tokens):
+        code=compact(token)
+        if len(code)>=5 and re.search(r"[a-z]",code) and re.search(r"\d",code) and not re.fullmatch(r"\d+(?:l|liter|kg|w|kw|cm|mm|db|v|mah|hz|inch)",code):
+            return token
+        if n>0 and token.isdigit() and len(token)>=4 and n+1<len(tokens) and re.fullmatch(r"[A-Za-z]{2,6}",tokens[n+1]):
+            return " ".join(tokens[n-1:n+2])
+    return ""
+
+def choose(row,results):
+    code=model_code(row)
+    if not code:return []
+    candidates=[]
+    for hit in results[:12]:
+        if not isinstance(hit,dict):continue
+        title=str(hit.get("title",""))
+        link=https_url(hit.get("link"))
+        if not link or not sku_match(code,title):continue
+        host=domain(link)
+        path=urllib.parse.unquote(urllib.parse.urlsplit(link).path)
+        if path in ("","/") or re.search(r"/(?:search|category|collections?|catalog|forum|blog)(?:/|$)",path,re.I):continue
+        official=any(host==x or host.endswith("."+x) for x in MAKERS)
+        in_url=sku_match(code,path)
+        candidates.append((official,in_url,host,link,hit))
+    if not candidates:return []
+    # Exact title code plus manufacturer, or agreement of independent sites.
+    if not any(x[0] for x in candidates) and len({site_identity(x[2]) for x in candidates})<2:return []
+    candidates.sort(key=lambda x:(x[0],x[1]),reverse=True)
+    unique={}
+    for official,in_url,host,link,hit in candidates:
+        unique.setdefault(link,{"link":link,"thumbnail":hit.get("thumbnail"),"confidence":"manufacturer" if official else "corroborated"})
+    return list(unique.values())[:3]
+
+def search(row,token):
+    code=model_code(row)
+    hint=(row.get("model","") if row.get("cat")!="Cipők" else "shoe sneakers").split(",")[0][:100]
+    params={"engine":"google","q":'"'+code+'" '+hint,"hl":"en","gl":"us","api_key":token}
+    req=urllib.request.Request("https://serpapi.com/search.json?"+urllib.parse.urlencode(params),headers={"User-Agent":"LELTAR25 inventory sync/3.4"})
+    with urllib.request.urlopen(req,timeout=15) as response:
+        result=json.loads(response.read(2*1024*1024))
+    if result.get("error"):raise RuntimeError("Search provider rejected request")
+    return result.get("organic_results",[])
+
+def apply(row,entry):
+    link=https_url(entry.get("link"))
+    if link and not row.get("links") and not row.get("lookup_url"):row["lookup_url"]=link
+    image=usable_image(entry.get("image_url"),link or "")
+    if image and not row.get("image_url"):
+        row["image_url"]=image
+        row["image_source"]=https_url(entry.get("source")) or link
+
+def complete(row):
+    return bool(row.get("image_url") and (row.get("links") or row.get("lookup_url")))
+
+def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,per_run=PER_RUN):
+    old=previous.get("product_lookup",{}).get("cache",{})
+    # Preserve cached successful matches for active identities only.
+    active={identity(r) for r in items}
+    cache={k:v for k,v in old.items() if k in active and isinstance(v,dict)}
+    token=os.environ.get("SERPAPI_KEY","").strip()
+    stamp=now.isoformat(timespec="seconds")
+    used=int(quota.get("count",0))
+    attempted=0
+    cooldown=recent(quota.get("last_error_at"),now,dt.timedelta(hours=6))
+    result="not_needed" if token else "not_configured"
+    for r in items:apply(r,cache.get(identity(r),{}))
+    # New rows first, then never-attempted rows, then retry old misses.
+    candidates=sorted(items,key=lambda r:(not bool(r.get("new")),identity(r) in cache))
+    for row in candidates:
+        key=identity(row);entry=cache.get(key,{})
+        if complete(row) or not model_code(row):continue
+        if not token or cooldown or attempted>=per_run or used>=LIMIT:continue
+        if recent(entry.get("checked"),now,dt.timedelta(hours=6) if entry.get("status")=="error" else dt.timedelta(days=7)):continue
+        attempted+=1;used+=1;quota["count"]=used;quota["last_attempt_at"]=stamp
+        try:
+            hits=choose(row,search_fn(row,token))
+            quota["last_success_at"]=stamp;quota["last_error_at"]=None;result="ok"
+            current={**entry,"checked":stamp,"status":"no_match"}
+            for hit in hits:
+                link=hit["link"]
+                current.setdefault("link",link)
+                current["confidence"]=hit["confidence"]
+                if row.get("image_url"):
+                    current["status"]="matched";break
+                try:preview=fetch(link)
+                except Exception:preview=None
+                image=usable_image(preview.get("url"),link) if isinstance(preview,dict) else None
+                if not image:image=usable_image(hit.get("thumbnail"),link)
+                if image:
+                    current.update({"link":link,"image_url":image,"source":https_url(preview.get("source")) or link if isinstance(preview,dict) else link,"status":"matched"})
+                    break
+            if hits and current["status"]!="matched":current["status"]="link_only"
+            cache[key]=current
+            apply(row,current)
+        except Exception:
+            cache[key]={**entry,"checked":stamp,"status":"error"}
+            quota["last_error_at"]=stamp;cooldown=True;result="error"
+            print("Optional alternative product lookup unavailable; inventory retained.",flush=True)
+    for row in items:apply(row,cache.get(identity(row),{}))
+    pending=sum(not complete(r) for r in items)
+    eligible=sum(not complete(r) and bool(model_code(r)) for r in items)
+    if token and not attempted and eligible:result="cooldown" if cooldown else ("limit" if used>=LIMIT else "deferred")
+    print(f"Product lookup: {attempted} attempted; shared quota {used}/{LIMIT}; {eligible} identifiable pending, {pending-eligible} need clearer model data.",flush=True)
+    return {"cache":cache,"attempted":attempted,"pending":pending,"eligible":eligible,"needs_model":pending-eligible,"result":result,"checked_at":stamp}

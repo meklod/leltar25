@@ -12,6 +12,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 from shoe_lookup import compact, lookup_rows
 from image_lookup import enrich_images
+from product_lookup import enrich_products
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "catalog-live.json"
@@ -172,14 +173,23 @@ def main():
     prev=previous_snapshot["items"]
     items,nt,ns=confirmed_import(prev,initial+prev)
     mark_new(items,prev,NOW)
-    lookup_state=lookup_rows(items,previous_snapshot,NOW,safe_link)
+    prior_quota=previous_snapshot.get("shoe_lookup",{})
+    prior_used=int(prior_quota.get("count",0)) if prior_quota.get("month")==NOW.strftime("%Y-%m") else 0
+    lookup_state=lookup_rows(sorted(items,key=lambda r:not r.get("new")),previous_snapshot,NOW,safe_link)
+    remaining=max(0,3-(lookup_state["count"]-prior_used))
     try:
         image_state=enrich_images(items,previous_snapshot,lookup_state,NOW)
     except Exception:
         # Image enrichment must never prevent a successful inventory import.
         image_state=previous_snapshot.get("image_lookup",{})
         print("Optional product previews unavailable; inventory retained.",flush=True)
-    snapshot={"schema":2,"updated_at":STAMP,"items":items,"shoe_lookup":lookup_state,"image_lookup":image_state}
+    try:
+        product_state=enrich_products(items,previous_snapshot,lookup_state,NOW,per_run=remaining)
+    except Exception:
+        product_state=previous_snapshot.get("product_lookup",{})
+        print("Optional product lookup unavailable; inventory retained.",flush=True)
+    image_state={**image_state,"found":sum(bool(r.get("image_url")) for r in items),"total":len(items)}
+    snapshot={"schema":2,"updated_at":STAMP,"items":items,"shoe_lookup":lookup_state,"image_lookup":image_state,"product_lookup":product_state}
     write_json(OUT,snapshot)
     print(f"Validated {nt} technical products and {ns} shoes.")
 

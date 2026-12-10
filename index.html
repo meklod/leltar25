@@ -507,7 +507,8 @@ if(typeof document!=='undefined'){
        const a=node('a','','Keresés cikkszám alapján');a.href='https://www.google.com/search?q='+encodeURIComponent('"'+x.title+'" cipő');a.target='_blank';a.rel='noopener noreferrer';aside.append(a);
      }
    }else if(!validLinks.length){
-     const a=node('a','','Termék keresése');a.href='https://www.google.com/search?q='+encodeURIComponent([x.title,x.model].filter(Boolean).join(' '));a.target='_blank';a.rel='noopener noreferrer';aside.append(a);
+     const found=safeExternal(x.lookup_url);
+     const a=node('a','',found?'Azonosított terméklink':'Termék keresése');a.href=found||'https://www.google.com/search?q='+encodeURIComponent([x.title,x.model].filter(Boolean).join(' '));a.target='_blank';a.rel='noopener noreferrer';aside.append(a);
    }
    el.append(productThumb(x),main,aside);return el;
  }
@@ -609,11 +610,12 @@ if(typeof document!=='undefined'){
    line('Cipőazonosító',label[lookup.result]||(Object.values(lookup.cache||{}).some(x=>x.model)?'Korábbi sikeres találat mentve':'Nincs ellenőrzött keresés'),['ok','not_needed'].includes(lookup.result)?'ok':'');
    const month=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',timeZone:'UTC'}).formatToParts(new Date()).filter(x=>x.type==='year'||x.type==='month').map(x=>x.value).join('-');
    const used=lookup.month===month&&Number.isInteger(lookup.count)?lookup.count:lookup.month&&lookup.month!==month?0:null;
-   line('Havi keresési keret (helyi számláló)',used===null?'Nincs adat':used+' / '+(lookup.limit||150),used>=150?'warn':'');
+   line('Közös havi keresési keret (helyi számláló)',used===null?'Nincs adat':used+' / '+(lookup.limit||150),used>=150?'warn':'');
    line('Azonosításra váró cipők',Number.isInteger(lookup.pending)?String(lookup.pending):'Nincs adat');
    line('Helyi mentés',localSaved===true?'Sikeres':localSaved===false?'Nem elérhető – böngésző korlátozza':'Nincs még igazolva',localSaved===true?'ok':'warn');
    line('Termékképek',data.filter(x=>safeExternal(x.image_url)).length+' / '+data.length+' azonosított képhivatkozás');
-   line('Alkalmazás verziója','LELTÁR25 · 3.3 termékképek');
+   line('Kép vagy link nélkül',String(data.filter(x=>!x.image_url||(!x.links.length&&!x.lookup_url)).length)+' termék');
+   line('Alkalmazás verziója','LELTÁR25 · 3.4 automatikus termékazonosítás');
    healthList.append(g);
  }
  function setSyncStatus(note=''){

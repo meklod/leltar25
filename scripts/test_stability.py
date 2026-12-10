@@ -8,6 +8,7 @@ from openpyxl import Workbook
 import sync_inventory as inv
 import shoe_lookup as shoes
 import image_lookup as images
+import product_lookup as products
 
 NOW=dt.datetime(2026,12,10,18,tzinfo=dt.timezone.utc)
 def tech(row=4,title="MOSÓGÉP",model="TEST",price="20 000 Ft",gar="",new=False,**kw):
@@ -205,6 +206,55 @@ class ImageTests(unittest.TestCase):
         def fail(url):raise OSError("network")
         state=images.enrich_images([row],{}, {},NOW,fail)
         self.assertEqual(state["found"],0);self.assertEqual(row["price"],"20 000 Ft")
+
+class ProductLookupTests(unittest.TestCase):
+    def hits(self,code="WW90T554DAE"):
+        return [{"title":"Samsung "+code+" washing machine","link":"https://www.samsung.com/hu/product/"+code,"thumbnail":"https://cdn.example/photo.jpg"}]
+    def quota(self,count=2):
+        return {"count":count,"month":"2026-12"}
+    def test_new_linkless_and_cached(self):
+        row=tech(model="Samsung WW90T554DAE, 9KG",new=True)
+        calls=[]
+        def search(r,token):calls.append(r["model"]);return self.hits()
+        q=self.quota()
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+            state=products.enrich_products([row],{},q,NOW,search,lambda u:None)
+            self.assertEqual(q["count"],3);self.assertEqual(row["image_url"],"https://cdn.example/photo.jpg")
+            self.assertIn("samsung.com",row["lookup_url"]);self.assertEqual(state["pending"],0)
+            again=tech(model=row["model"])
+            products.enrich_products([again],{"product_lookup":state},q,NOW+dt.timedelta(minutes=15),search,lambda u:None)
+            self.assertEqual(len(calls),1);self.assertEqual(again["image_url"],row["image_url"])
+    def test_exact_model_and_multiple_sources(self):
+        row=tech(model="Samsung WW90T554DAE")
+        self.assertEqual(products.choose(row,self.hits("WW90T554DAE2")),[])
+        self.assertEqual(products.choose(row,[{"title":"WW90T554DAE","link":"https://one.example/p"}]),[])
+        self.assertEqual(len(products.choose(row,[{"title":"WW90T554DAE","link":"https://one.example/p"},{"title":"WW90T554DAE","link":"https://two.example/p"}])),2)
+    def test_quota_and_priority(self):
+        old=tech(model="Samsung WW90T554DAE")
+        new=tech(model="Samsung WW90T554DBE",new=True)
+        calls=[]
+        def search(r,token):calls.append(r["model"]);return []
+        q=self.quota(149)
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+            products.enrich_products([old,new],{},q,NOW,search,lambda u:None)
+        self.assertEqual(calls,[new["model"]]);self.assertEqual(q["count"],150)
+    def test_no_model_no_guess(self):
+        row=tech(model="Generic 1500W 4L")
+        self.assertEqual(products.model_code(row),"")
+    def test_retry_and_cooldown(self):
+        row=tech(model="Samsung WW90T554DAE")
+        q=self.quota()
+        def fail(r,token):raise OSError("network")
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+            state=products.enrich_products([row],{},q,NOW,fail,lambda u:None)
+            state2=products.enrich_products([row],{"product_lookup":state},q,NOW+dt.timedelta(minutes=15),fail,lambda u:None)
+        self.assertEqual(q["count"],3);self.assertEqual(state2["result"],"cooldown")
+    def test_existing_link_retained(self):
+        row=tech(model="Samsung WW90T554DAE")
+        row["links"]=["https://original.example/p"]
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+            products.enrich_products([row],{},self.quota(),NOW,lambda r,t:self.hits(),lambda u:None)
+        self.assertEqual(row["links"],["https://original.example/p"]);self.assertIn("image_url",row)
 
 if __name__=="__main__":
     unittest.main(verbosity=2)
