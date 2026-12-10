@@ -70,6 +70,15 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 <style id="leltar-fresh-card">
 .fresh-card{position:relative}.fresh-card-action{position:absolute;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer;color:inherit;box-shadow:none}.fresh-card-action:focus-visible{outline:2px solid currentColor;outline-offset:-4px}.fresh-card:has(.fresh-card-action:hover),.fresh-card:has(.fresh-card-action:focus-visible){border-color:var(--gold,#11674e)}#results-heading{scroll-margin-top:1.1rem}
 </style>
+<style id="leltar-group-panels">
+#results > .group{margin:0 0 clamp(1.35rem,4vw,2.1rem);border:1px solid var(--edge,var(--line));border-radius:1rem;overflow:hidden;background:var(--field,var(--bg));box-shadow:0 3px 11px #10182216}
+#results > .group > .group-head{display:flex;align-items:center;justify-content:space-between;gap:.65rem;min-height:3.1rem;margin:0;padding:.72rem .95rem .7rem;border-top:3px solid var(--gold,var(--accent));border-bottom:1px solid var(--edge,var(--line));background:var(--highlight,var(--pill));color:var(--highlight-ink,var(--ink))}
+#results > .group > .group-head::before{display:none}
+#results > .group > .group-head h3{margin:0;min-width:0;overflow-wrap:anywhere;line-height:1.28;color:inherit}
+#results > .group > .group-head .group-count{flex:0 0 auto;background:transparent;color:inherit;border:1px solid var(--edge,var(--line));padding:.22rem .56rem}
+#results > .group > .cards{padding:.68rem;gap:.65rem}
+@media(max-width:670px){#results > .group > .group-head{padding:.62rem .72rem;min-height:2.9rem}#results > .group > .cards{padding:.47rem;gap:.48rem}}
+</style>
 </head>
 <body>
 <header><div class="header-inner"><div class="brandbar"><div class="brandmark" aria-hidden="true"><img src="./leltar-icon-192.png" alt="" width="44" height="44"></div><div class="brandtext"><span class="eyebrow">LELTÁR25</span><span class="brandsub">Digitális termékkatalógus</span></div><button id="tone-toggle" class="button" type="button" aria-label="Világos vagy sötét megjelenés váltása"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg><span>Világos</span></button></div><h1>Termékkatalógus</h1><p>Keresés névre, márkára, típusra vagy cipőcikkszámra. Az árak a leltárból származnak.</p></div></header>
