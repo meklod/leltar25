@@ -1,0 +1,171 @@
+"""Regression checks with generated XLSX and mocked search calls; no production writes."""
+import datetime as dt
+import io
+import os
+import unittest
+from unittest.mock import patch
+from openpyxl import Workbook
+import sync_inventory as inv
+import shoe_lookup as shoes
+
+NOW=dt.datetime(2026,12,10,18,tzinfo=dt.timezone.utc)
+def tech(row=4,title="MOSÓGÉP",model="TEST",price="20 000 Ft",gar="",new=False,**kw):
+    return {"row":row,"title":title,"model":model,"price":price,"cat":"Mosógépek","gar":gar,"qty":"","links":[],"new":new,**kw}
+def shoe(row=1,sku="DD1391-100",model="",**kw):
+    return {"row":row,"title":sku,"model":model,"price":"","cat":"Cipők","sizes":"42","links":[],"new":False,**kw}
+def workbook(tech_rows=(),shoe_rows=(),valid=True,missing_sheet=False):
+    w=Workbook();t=w.active;t.title="Műszaki cikk"
+    t["B3"]="LEÍRÁS";t["D3"]="ÁR" if valid else "wrong"
+    for r in tech_rows:t.append(r)
+    if not missing_sheet:
+        s=w.create_sheet("CIPŐ")
+        for r in shoe_rows:s.append(r)
+    b=io.BytesIO();w.save(b);return b.getvalue()
+
+class ImportTests(unittest.TestCase):
+    def test_import_columns(self):
+        rows,n,s=inv.parse_workbook(workbook([["TV","TEST","12HÓ",50000,2]],[["DD1391-100","42, 43",20000]]),[])
+        self.assertEqual((n,s),(1,1))
+        self.assertEqual((rows[0]["price"],rows[0]["gar"],rows[0]["qty"]),("50 000 Ft","12HÓ","2"))
+        self.assertEqual((rows[1]["title"],rows[1]["sizes"],rows[1]["price"]),("DD1391-100","42, 43","20 000 Ft"))
+    def test_missing_model(self):
+        rows,n,s=inv.parse_workbook(workbook([["TV",None,None,10000]]),[])
+        self.assertEqual((n,s,rows[0]["model"]),(1,0,""))
+    def test_header_guard(self):
+        with self.assertRaises(ValueError):inv.parse_workbook(workbook(valid=False),[])
+    def test_missing_sheet_guard(self):
+        with self.assertRaises(ValueError):inv.parse_workbook(workbook(missing_sheet=True),[])
+    def test_invalid_export(self):
+        with self.assertRaises(Exception):inv.parse_workbook(b"HTML error",[])
+    def test_bad_sku_ignored(self):
+        rows,n,s=inv.parse_workbook(workbook([], [["CIKKSZÁM","Méret","Ár"],["garbage"],["DD1391-100","42",20000]]),[])
+        self.assertEqual((n,s),(0,1))
+    def test_known_shoe_name(self):
+        rows,_,_=inv.parse_workbook(workbook([], [["dd1391100","42",20000]]),[shoe(model="Nike Dunk Low")])
+        self.assertEqual(rows[0]["model"],"Nike Dunk Low")
+    def test_known_category(self):
+        rows,_,_=inv.parse_workbook(workbook([["mosógép","different",None,20]]),[tech()])
+        self.assertEqual(rows[0]["cat"],"Mosógépek")
+    def test_safe_links(self):
+        self.assertIsNone(inv.safe_link("javascript:alert(1)"))
+        self.assertIsNone(inv.safe_link("https://user:pass@example.org/"))
+        self.assertIsNone(inv.safe_link("https://example.org/a b"))
+        self.assertIsNone(inv.safe_link("https://example.org:bad/a"))
+        self.assertEqual(inv.safe_link("https://example.org/p?utm_source=x&size=42"),"https://example.org/p?size=42")
+    def test_price(self):
+        self.assertEqual(inv.price(20000),"20 000 Ft")
+        self.assertEqual(inv.price("  30 000  "),"30 000 Ft")
+        self.assertEqual(inv.price(None),"")
+    def test_no_large_deletion_extra_fetch(self):
+        p=[tech()]
+        f=unittest.mock.Mock(return_value=workbook([["MOSÓGÉP","TEST"]]))
+        inv.confirmed_import(p,p,f)
+        self.assertEqual(f.call_count,1)
+    def test_large_delete_confirmed(self):
+        p=[tech(i) for i in range(4,8)]+[shoe()]
+        f=unittest.mock.Mock(return_value=workbook([["TV","NEW"]]))
+        rows,n,s=inv.confirmed_import(p,p,f)
+        self.assertEqual((len(rows),n,s,f.call_count),(1,1,0,2))
+    def test_large_delete_disagrees(self):
+        p=[tech(i) for i in range(4,8)]
+        f=unittest.mock.Mock(side_effect=[workbook([["TV","A"]]),workbook([["TV","B"]])])
+        with self.assertRaises(ValueError):inv.confirmed_import(p,p,f)
+    def test_empty_confirmed(self):
+        p=[tech(),shoe()]
+        f=unittest.mock.Mock(return_value=workbook())
+        self.assertEqual(inv.confirmed_import(p,p,f),([],0,0))
+        self.assertEqual(f.call_count,2)
+    def test_retry_download(self):
+        data=workbook()
+        with patch.object(inv.urllib.request,"urlopen",side_effect=[OSError("test"),io.BytesIO(data)]) as fetch,patch.object(inv.time,"sleep"):
+            self.assertEqual(inv.download_workbook(),data);self.assertEqual(fetch.call_count,2)
+    def test_retry_exhausted(self):
+        with patch.object(inv.urllib.request,"urlopen",side_effect=OSError("test")) as fetch,patch.object(inv.time,"sleep"):
+            with self.assertRaises(RuntimeError):inv.download_workbook()
+            self.assertEqual(fetch.call_count,3)
+
+class FreshnessTests(unittest.TestCase):
+    def test_added_product(self):
+        rows=[tech(),tech(row=5,title="TV")]
+        inv.mark_new(rows,[tech()],NOW)
+        self.assertEqual([x["new"] for x in rows],[False,True])
+    def test_duplicate_added(self):
+        rows=[tech(row=4,gar="12HÓ"),tech(row=7)]
+        inv.mark_new(rows,[tech(row=4)],NOW)
+        self.assertEqual([x["new"] for x in rows],[True,False])
+    def test_duplicate_identical_count(self):
+        rows=[tech(row=4),tech(row=5)]
+        inv.mark_new(rows,[tech()],NOW)
+        self.assertEqual(sum(r["new"] for r in rows),1)
+    def test_price_update_not_new(self):
+        rows=[tech(price="10 000 Ft")]
+        inv.mark_new(rows,[tech()],NOW)
+        self.assertFalse(rows[0]["new"])
+    def test_reorder_not_new(self):
+        rows=[tech(row=100)]
+        inv.mark_new(rows,[tech()],NOW)
+        self.assertFalse(rows[0]["new"])
+    def test_new_age_preserved(self):
+        prev=[tech(new=True,new_since=(NOW-dt.timedelta(hours=23)).isoformat())]
+        rows=[tech(row=5)]
+        inv.mark_new(rows,prev,NOW)
+        self.assertTrue(rows[0]["new"]);self.assertEqual(rows[0]["new_since"],prev[0]["new_since"])
+    def test_24_hour_expiry(self):
+        prev=[tech(new=True,new_since=(NOW-dt.timedelta(hours=24)).isoformat())]
+        rows=[tech()]
+        inv.mark_new(rows,prev,NOW)
+        self.assertFalse(rows[0]["new"]);self.assertNotIn("new_since",rows[0])
+    def test_sku_format_change(self):
+        rows=[shoe(sku="dd1391100")]
+        inv.mark_new(rows,[shoe()],NOW)
+        self.assertFalse(rows[0]["new"])
+
+class SearchTests(unittest.TestCase):
+    def hit(self,model,host,sku="DD1391-100",path=None):
+        return {"title":model+" "+sku,"link":"https://"+host+(path or "/p/"+sku)}
+    def test_exact_sku(self):
+        self.assertTrue(shoes.sku_match("DD1391-100","Nike DD1391 100"))
+        self.assertFalse(shoes.sku_match("DD1391-100","Nike DD1391-101"))
+    def test_official(self):
+        result=shoes.choose("DD1391-100",[self.hit("Nike Dunk Low Retro","nike.com")])
+        self.assertEqual(result["model"],"Nike Dunk Low Retro")
+    def test_two_retailers(self):
+        result=shoes.choose("DD1391-100",[self.hit("Nike Dunk Low Retro","one.example.com"),self.hit("Nike Dunk Low Retro","second.example.org")])
+        self.assertEqual(result["model"],"Nike Dunk Low Retro")
+    def test_single_retailer_rejected(self):
+        self.assertIsNone(shoes.choose("DD1391-100",[self.hit("Nike Dunk Low Retro","shop.example.org")]))
+    def test_same_site_rejected(self):
+        self.assertIsNone(shoes.choose("DD1391-100",[self.hit("Nike Dunk Low Retro","a.example.org"),self.hit("Nike Dunk Low Retro","b.example.org")]))
+    def test_search_page_rejected(self):
+        self.assertIsNone(shoes.choose("DD1391-100",[self.hit("Nike Dunk Low Retro","nike.com",path="/search")]))
+    def test_conflicting_official_rejected(self):
+        self.assertIsNone(shoes.choose("DD1391-100",[self.hit("Nike Dunk Low Retro","nike.com"),self.hit("Nike Pegasus 42","nike.com")]))
+    def test_official_priority(self):
+        hits=[self.hit("Nike Pegasus 42","one.example.org"),self.hit("Nike Pegasus 42","second.example.com"),self.hit("Nike Dunk Low Retro","nike.com")]
+        self.assertEqual(shoes.choose("DD1391-100",hits)["model"],"Nike Dunk Low Retro")
+    def test_no_key(self):
+        with patch.dict(os.environ,{"SERPAPI_KEY":""}):
+            state=shoes.lookup_rows([shoe()],{},NOW,inv.safe_link)
+            self.assertFalse(state["configured"]);self.assertEqual(state["count"],0)
+    def test_month_limit(self):
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}),patch.object(shoes.urllib.request,"urlopen") as request:
+            state=shoes.lookup_rows([shoe()],{"shoe_lookup":{"month":"2026-12","count":150}},NOW,inv.safe_link)
+            self.assertEqual(state["result"],"limit");request.assert_not_called()
+    def test_global_cooldown_and_cache(self):
+        rows=[shoe(),shoe(row=2,sku="XX1234-100"),shoe(row=3,sku="YY1234-100")]
+        cache={shoes.compact("YY1234-100"):{"model":"Known shoe","url":"https://example.org/p"}}
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}),patch.object(shoes.urllib.request,"urlopen",side_effect=OSError("simulated")) as request:
+            state=shoes.lookup_rows(rows,{"shoe_lookup":{"cache":cache}},NOW,inv.safe_link)
+            self.assertEqual(request.call_count,1);self.assertEqual(state["result"],"error")
+            self.assertEqual(rows[2]["model"],"Known shoe");self.assertEqual(state["pending"],2)
+            state2=shoes.lookup_rows(rows,{"shoe_lookup":state},NOW+dt.timedelta(minutes=15),inv.safe_link)
+            self.assertEqual(request.call_count,1);self.assertEqual(state2["result"],"cooldown")
+    def test_match_preserves_existing_model(self):
+        cache={shoes.compact("DD1391-100"):{"model":"Nike Dunk Low","url":"https://example.org/p"}}
+        r=shoe(model="Nike Dunk Low Retro")
+        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+            state=shoes.lookup_rows([r],{"shoe_lookup":{"cache":cache}},NOW,inv.safe_link)
+            self.assertEqual(r["model"],"Nike Dunk Low Retro");self.assertEqual(r["lookup_url"],"https://example.org/p");self.assertEqual(state["count"],0)
+
+if __name__=="__main__":
+    unittest.main(verbosity=2)
