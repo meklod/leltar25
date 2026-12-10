@@ -3,6 +3,7 @@ import datetime as dt
 import json
 import os
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -86,7 +87,7 @@ def lookup_rows(items, previous_snapshot, now, safe_link):
         if row.get("model") and row.get("links"): continue
         if not token or attempted>=3 or usage>=150: continue
         try:
-            if entry.get("checked") and now-dt.datetime.fromisoformat(entry["checked"])<dt.timedelta(days=7): continue
+            if entry.get("checked") and entry.get("status") in ("no_match","error") and now-dt.datetime.fromisoformat(entry["checked"])<(dt.timedelta(days=7) if entry["status"]=="no_match" else dt.timedelta(hours=6)): continue
         except ValueError: pass
         attempted+=1
         usage+=1
@@ -97,13 +98,23 @@ def lookup_rows(items, previous_snapshot, now, safe_link):
             req=urllib.request.Request(url,headers={"User-Agent":"LELTAR25 inventory sync/1.0"})
             with urllib.request.urlopen(req,timeout=15) as response:
                 result=json.loads(response.read(2*1024*1024))
-            if result.get("error"): break
+            if result.get("error"):
+                cache[code]["status"]="error"
+                print("Search service returned an error.")
+                break
+            cache[code]["status"]="no_match"
             match=choose(sku,result.get("organic_results",[]))
             if match:
                 cache[code].update(match)
+                cache[code]["status"]="matched"
                 if not row.get("model"): row["model"]=match["model"]
                 if not row.get("links") and safe_link(match["url"]): row["lookup_url"]=safe_link(match["url"])
+        except urllib.error.HTTPError as exc:
+            cache[code]["status"]="error"
+            print(f"Search service HTTP status: {exc.code}")
+            break
         except Exception:
+            cache[code]["status"]="error"
             # Do not log request URLs or API keys. Inventory sync still succeeds.
             print("Optional shoe lookup unavailable; retaining inventory data.")
             break
