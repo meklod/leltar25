@@ -458,6 +458,9 @@ if(typeof document!=='undefined'){
    line('Adatfrissítés',syncNote,delayed?'warn':'');
    line('Google-táblázat',health?.outcome==='success'&&Date.parse(health.checked_at)>=lastSync-300000?'Utolsó import sikeres':health?.outcome==='failure'?'Legutóbbi import vagy ellenőrzés sikertelen':'Nincs friss ellenőrzési adat',health?.outcome==='success'?'ok':'warn');
    line('Utolsó GitHub-futtatás',health?displayTime(health.checked_at)+' · '+({schedule:'időzített',push:'kódfrissítés',workflow_dispatch:'kézi indítás'}[health.event]||health.event||'ismeretlen'): 'Nincs igazolt futás',health?.outcome==='success'?'ok':'warn');
+   const scheduledAt=health?.last_scheduled_at||(health?.event==='schedule'?health.checked_at:null);
+   const scheduledOutcome=health?.last_scheduled_outcome||(health?.event==='schedule'?health.outcome:null);
+   line('Időzített szinkron (15 percenként)',scheduledAt?displayTime(scheduledAt)+' · '+(scheduledOutcome==='success'?'sikeres':'sikertelen'):'Még nincs igazolt időzített futás',scheduledAt&&scheduledOutcome==='success'&&Date.now()-Date.parse(scheduledAt)<45*60000?'ok':'warn');
    line('Egymást követő hibás futások',Number.isInteger(health?.consecutive_failures)?String(health.consecutive_failures):'Nincs adat',health?.consecutive_failures===0?'ok':'warn');
    const label={ok:'Legutóbbi keresés sikeres',not_needed:'Nincs új keresési feladat',not_configured:'Nincs beállítva',error:'Keresési hiba',cooldown:'Hiba után várakozik',limit:'Havi helyi keret elérve',deferred:'Keresés későbbi futásra ütemezve'};
    line('Cipőazonosító',label[lookup.result]||(Object.values(lookup.cache||{}).some(x=>x.model)?'Korábbi sikeres találat mentve':'Nincs ellenőrzött keresés'),['ok','not_needed'].includes(lookup.result)?'ok':'');

@@ -41,7 +41,7 @@ def main():
             threading.Thread(target=server.serve_forever,daemon=True).start()
             try:
                 with sync_playwright() as p:
-                    browser=p.chromium.launch()
+                    browser=p.chromium.launch(executable_path=shutil.which('google-chrome') or None)
                     context=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
                     def route(r):
                         value=health if "sync-status.json" in r.request.url else active
@@ -106,6 +106,7 @@ def main():
                     expect(page.locator("#health-sheet")).to_be_visible()
                     expect(page.locator("#health-list")).to_contain_text("időzített")
                     expect(page.locator("#health-list")).to_contain_text("2 / 150")
+                    expect(page.locator("#health-list")).to_contain_text("Időzített szinkron (15 percenként)")
                     checked("actual health data")
                     page.locator("#health-close").click()
                     page.locator("#category-open").click()
