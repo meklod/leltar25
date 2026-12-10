@@ -1,8 +1,6 @@
 name: Isolated Google inventory test
 run-name: Google test · ${{ github.event_name }}
 on:
-  schedule:
-    - cron: '6,21,36,51 * * * *'
   workflow_dispatch:
     inputs:
       source:
