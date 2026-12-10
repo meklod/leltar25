@@ -9,7 +9,6 @@ import urllib.request
 from shoe_lookup import compact, sku_match, site_identity, domain, recent
 from image_lookup import https_url, usable_image, lookup_page
 
-LIMIT=150
 PER_RUN=6
 MAKERS=("midea.com","bosch-home.com","bosch.com","bauknecht.de","beko.com","samsung.com","lg.com","philips.com","electrolux.com","makita.com","makita.hu","grundig.com","ariete.net","nike.com","adidas.com","puma.com","sony.com","hisense.com","haier.com","whirlpool.com","gorenje.com","asus.com","lenovo.com","hp.com","dell.com","acer.com","jbl.com")
 def identity(row):
@@ -104,7 +103,7 @@ def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,
     for row in candidates:
         key=identity(row);entry=cache.get(key,{})
         if complete(row) or not model_code(row):continue
-        if not token or cooldown or attempted>=per_run or used>=LIMIT:continue
+        if not token or cooldown or attempted>=per_run:continue
         if recent(entry.get("checked"),now,dt.timedelta(hours=6) if entry.get("status")=="error" else dt.timedelta(days=7)):continue
         attempted+=1;used+=1;quota["count"]=used;quota["last_attempt_at"]=stamp
         try:
@@ -134,6 +133,6 @@ def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,
     for row in items:apply(row,cache.get(identity(row),{}))
     pending=sum(not complete(r) for r in items)
     eligible=sum(not complete(r) and bool(model_code(r)) for r in items)
-    if token and not attempted and eligible:result="cooldown" if cooldown else ("limit" if used>=LIMIT else "deferred")
-    print(f"Product lookup: {attempted} attempted; shared quota {used}/{LIMIT}; {eligible} identifiable pending, {pending-eligible} need clearer model data.",flush=True)
+    if token and not attempted and eligible:result="cooldown" if cooldown else "deferred"
+    print(f"Product lookup: {attempted} attempted; shared monthly usage {used} (no local cap); {eligible} identifiable pending, {pending-eligible} need clearer model data.",flush=True)
     return {"cache":cache,"attempted":attempted,"pending":pending,"eligible":eligible,"needs_model":pending-eligible,"result":result,"checked_at":stamp}

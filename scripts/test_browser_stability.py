@@ -26,7 +26,7 @@ def main():
     tv["image_source"]="https://example.test/tv"
     unknown=row(9002,"AKVÁRIUM AUDIT","Akvárium audit",recent)
     old=row(9003,"RÉGI AUDIT","Régi audit",expired)
-    active={"schema":2,"updated_at":stamp,"items":rows+[tv,unknown,old],"shoe_lookup":{"month":now.strftime("%Y-%m"),"count":2,"limit":150,"configured":True,"result":"not_needed","pending":0,"cache":{}}}
+    active={"schema":2,"updated_at":stamp,"items":rows+[tv,unknown,old],"shoe_lookup":{"month":now.strftime("%Y-%m"),"count":2,"limit":None,"configured":True,"result":"not_needed","pending":0,"cache":{}}}
     health={"checked_at":stamp,"outcome":"success","event":"schedule","consecutive_failures":0}
     checks=[]
     def checked(name):checks.append(name);print("PASS: "+name)
@@ -132,7 +132,7 @@ def main():
                     page.locator("#health-open").click()
                     expect(page.locator("#health-sheet")).to_be_visible()
                     expect(page.locator("#health-list")).to_contain_text("időzített")
-                    expect(page.locator("#health-list")).to_contain_text("2 / 150")
+                    expect(page.locator("#health-list")).to_contain_text("2 keresés")
                     expect(page.locator("#health-list")).to_contain_text("Időzített szinkron (15 percenként)")
                     checked("actual health data")
                     page.locator("#health-close").click()

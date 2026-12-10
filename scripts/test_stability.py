@@ -149,10 +149,12 @@ class SearchTests(unittest.TestCase):
         with patch.dict(os.environ,{"SERPAPI_KEY":""}):
             state=shoes.lookup_rows([shoe()],{},NOW,inv.safe_link)
             self.assertFalse(state["configured"]);self.assertEqual(state["count"],0)
-    def test_month_limit(self):
+    def test_no_local_month_limit(self):
         with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}),patch.object(shoes.urllib.request,"urlopen") as request:
+            request.return_value.__enter__.return_value.read.return_value=b'{"organic_results":[]}'
             state=shoes.lookup_rows([shoe()],{"shoe_lookup":{"month":"2026-12","count":150}},NOW,inv.safe_link)
-            self.assertEqual(state["result"],"limit");request.assert_not_called()
+            self.assertEqual(state["result"],"ok");self.assertEqual(state["count"],151)
+            self.assertIsNone(state["limit"]);request.assert_called_once()
     def test_global_cooldown_and_cache(self):
         rows=[shoe(),shoe(row=2,sku="XX1234-100"),shoe(row=3,sku="YY1234-100")]
         cache={shoes.compact("YY1234-100"):{"model":"Known shoe","url":"https://example.org/p"}}
@@ -237,7 +239,7 @@ class ProductLookupTests(unittest.TestCase):
         q=self.quota(149)
         with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
             products.enrich_products([old,new],{},q,NOW,search,lambda u:None)
-        self.assertEqual(calls,[new["model"]]);self.assertEqual(q["count"],150)
+        self.assertEqual(calls,[new["model"],old["model"]]);self.assertEqual(q["count"],151)
     def test_spaced_model_codes(self):
         row=tech(model="BAUKNECHT DBIF 93 LB X, 90CM")
         self.assertEqual(products.model_code(row),"DBIF 93 LB X")

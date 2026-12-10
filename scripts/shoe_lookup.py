@@ -108,7 +108,7 @@ def lookup_rows(items, previous_snapshot, now, safe_link):
             if not row.get("links") and safe_link(entry.get("url","")): row["lookup_url"]=safe_link(entry["url"])
         if row.get("model") and (row.get("links") or row.get("lookup_url")): continue
         pending+=1
-        if not token or attempted>=3 or usage>=150 or cooldown: continue
+        if not token or attempted>=3 or cooldown: continue
         if entry.get("status") in ("no_match","error") and recent(entry.get("checked"),now,dt.timedelta(days=7) if entry["status"]=="no_match" else dt.timedelta(hours=6)):
             continue
         attempted+=1
@@ -146,6 +146,6 @@ def lookup_rows(items, previous_snapshot, now, safe_link):
                 print("Optional shoe lookup unavailable; retaining inventory data.")
             # Keep applying cached matches to later rows even if the API is down.
     if token and not attempted and pending:
-        result_status="cooldown" if cooldown else ("limit" if usage>=150 else "deferred")
-    print(f"Shoe lookup: {attempted} attempted; {usage}/150 monthly local limit; {result_status}.")
-    return {"month":month,"count":usage,"limit":150,"cache":cache,"configured":bool(token),"result":result_status,"pending":pending,"last_success_at":last_success,"last_error_at":last_error,"last_attempt_at":last_attempt}
+        result_status="cooldown" if cooldown else "deferred"
+    print(f"Shoe lookup: {attempted} attempted; {usage} monthly searches (no local cap); {result_status}.")
+    return {"month":month,"count":usage,"limit":None,"cache":cache,"configured":bool(token),"result":result_status,"pending":pending,"last_success_at":last_success,"last_error_at":last_error,"last_attempt_at":last_attempt}
