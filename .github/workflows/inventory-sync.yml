@@ -20,11 +20,25 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install openpyxl==3.1.5
       - run: python scripts/sync_inventory.py
+        env:
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+      - name: Check lookup status
+        run: |
+          python - <<'PY'
+          import json, os
+          data = json.load(open("catalog-live.json", encoding="utf-8"))
+          state = data.get("shoe_lookup", {})
+          print("Search key configured:", bool(os.environ.get("SERPAPI_KEY")))
+          print("Monthly search attempts:", state.get("count", 0))
+          print("Verified cached matches:", sum(bool(v.get("model")) for v in state.get("cache", {}).values()))
+          PY
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
       - name: Publish successful snapshot
