@@ -315,7 +315,7 @@ if(typeof document!=='undefined'){
    byId('category-summary').textContent=parent?children(parent.id).length+' alkategória · '+sum(children(parent.id),counts)+' termék':active.length+' fő kategória · '+data.length+' termék';
    categorySearch.placeholder=parent?'Alkategória keresése…':'Kategória keresése…';
    categoryList.replaceChildren();
-   function choose(value){kind.value=value;render();categorySheet.close()}
+   function choose(value){kind.value=value;render();closeCategory()}
    function option(value,label,total,fresh,enter=null,subtitle=''){
      const b=node('button','category-option');b.type='button';
      if(enter){b.setAttribute('aria-label',label+', '+total+' termék, alkategóriák megnyitása')}
@@ -369,15 +369,19 @@ if(typeof document!=='undefined'){
    categoryOpen.setAttribute('aria-expanded','true');
    categorySheet.showModal();
  });
- byId('category-close').addEventListener('click',()=>categorySheet.close());
- categorySheet.addEventListener('click',e=>{if(e.target===categorySheet){const r=categorySheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)categorySheet.close()}});
- categorySheet.addEventListener('close',()=>{
+ function releaseCategory(){
+   if(categorySheet.open||categoryOpen.getAttribute('aria-expanded')!=='true')return;
    categoryParent='';
    document.documentElement.classList.remove('category-modal-open');
    document.body.style.top=categoryBodyTop;
    categoryOpen.setAttribute('aria-expanded','false');
    window.scrollTo(0,categoryScroll);categoryOpen.focus({preventScroll:true});
- });
+ }
+ function closeCategory(){if(categorySheet.open)categorySheet.close();releaseCategory()}
+ byId('category-close').addEventListener('click',closeCategory);
+ categorySheet.addEventListener('click',e=>{if(e.target===categorySheet){const r=categorySheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeCategory()}});
+ categorySheet.addEventListener('cancel',e=>{e.preventDefault();closeCategory()});
+ categorySheet.addEventListener('close',releaseCategory);
  categorySearch.addEventListener('input',()=>renderCategoryList());
  function card(x,j){
    const el=node('article','product'),main=node('div','details'),aside=node('div','aside');
@@ -516,9 +520,15 @@ if(typeof document!=='undefined'){
    healthScroll=window.scrollY;healthBodyTop=document.body.style.top;document.body.style.top=-healthScroll+'px';
    document.documentElement.classList.add('category-modal-open');healthOpen.setAttribute('aria-expanded','true');healthSheet.showModal();renderHealth();
  });
- byId('health-close').addEventListener('click',()=>healthSheet.close());
- healthSheet.addEventListener('click',e=>{if(e.target===healthSheet){const r=healthSheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)healthSheet.close()}});
- healthSheet.addEventListener('close',()=>{document.documentElement.classList.remove('category-modal-open');document.body.style.top=healthBodyTop;healthOpen.setAttribute('aria-expanded','false');window.scrollTo(0,healthScroll);healthOpen.focus({preventScroll:true})});
+ function releaseHealth(){
+   if(healthSheet.open||healthOpen.getAttribute('aria-expanded')!=='true')return;
+   document.documentElement.classList.remove('category-modal-open');document.body.style.top=healthBodyTop;healthOpen.setAttribute('aria-expanded','false');window.scrollTo(0,healthScroll);healthOpen.focus({preventScroll:true});
+ }
+ function closeHealth(){if(healthSheet.open)healthSheet.close();releaseHealth()}
+ byId('health-close').addEventListener('click',closeHealth);
+ healthSheet.addEventListener('click',e=>{if(e.target===healthSheet){const r=healthSheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeHealth()}});
+ healthSheet.addEventListener('cancel',e=>{e.preventDefault();closeHealth()});
+ healthSheet.addEventListener('close',releaseHealth);
  healthRefresh.addEventListener('click',()=>checkInventory(true));
  window.addEventListener('online',()=>checkInventory(true));
  window.addEventListener('offline',()=>{setSyncStatus('offline · mentett katalógus');expireNew()});
