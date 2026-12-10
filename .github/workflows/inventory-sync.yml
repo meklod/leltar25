@@ -2,6 +2,12 @@ name: Inventory sync
 run-name: Inventory · ${{ github.event_name }} · ${{ github.ref_name }}
 on:
   workflow_dispatch:
+    inputs:
+      source:
+        description: Trigger source
+        type: choice
+        options: [manual, cron-job.org]
+        default: manual
   push:
     branches: [main, stability-20261210]
     paths:
@@ -47,7 +53,8 @@ jobs:
         if: always() && github.ref_name == 'main'
         env:
           SYNC_OUTCOME: ${{ steps.sync.outcome }}
-          RUN_EVENT: ${{ github.event_name }}
+          RUN_EVENT: ${{ github.event_name == 'workflow_dispatch' && inputs.source == 'cron-job.org' && 'schedule' || github.event_name }}
+          RUN_SOURCE: ${{ inputs.source || github.event_name }}
           RUN_ID: ${{ github.run_id }}
         run: |
           python - <<'PY'
@@ -62,6 +69,7 @@ jobs:
               'checked_at':dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
               'outcome':'success' if ok else 'failure',
               'event':os.environ.get('RUN_EVENT'),
+              'source':os.environ.get('RUN_SOURCE'),
               'run_id':os.environ.get('RUN_ID'),
               'last_success_at':data.get('updated_at'),
               'consecutive_failures':0 if ok else int(previous.get('consecutive_failures',0))+1,
