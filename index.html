@@ -241,6 +241,13 @@ if(typeof document!=='undefined'){
    if(extras)main.append(node('p','',extras));if(x.new)main.append(node('span','badge','Új'));
    aside.append(node('strong',x.price?'price':'price missing',x.price||'Nincs megadva'));
    x.links.forEach((v,i)=>{const href=safeExternal(v);if(!href)return;const a=node('a','',x.links.length>1?'Leltári link '+(i+1):'Leltári link');a.href=href;a.target='_blank';a.rel='noopener noreferrer';aside.append(a)});
+   if(x.cat==='Cipők'){
+     const found=safeExternal(x.lookup_url);
+     if(found&&!x.links.length){const a=node('a','','Azonosított terméklink');a.href=found;a.target='_blank';a.rel='noopener noreferrer';aside.append(a)}
+     if(!x.model||(!x.links.length&&!found)){
+       const a=node('a','','Keresés cikkszám alapján');a.href='https://www.google.com/search?q='+encodeURIComponent('"'+x.title+'" cipő');a.target='_blank';a.rel='noopener noreferrer';aside.append(a);
+     }
+   }
    el.append(main,aside);return el;
  }
  function render(){
