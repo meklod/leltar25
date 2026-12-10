@@ -79,6 +79,23 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 #results > .group > .cards{padding:.68rem;gap:.65rem}
 @media(max-width:670px){#results > .group > .group-head{padding:.62rem .72rem;min-height:2.9rem}#results > .group > .cards{padding:.47rem;gap:.48rem}}
 </style>
+<style id="leltar-premium-canvas">
+/* Graphite texture in dark mode only; all cards retain their original contrast. */
+:root[data-tone="dark"]{background:#12141a}
+:root[data-tone="dark"] body{
+ background-color:#12141a;
+ background-image:
+  repeating-linear-gradient(128deg,#ffffff06 0 1px,transparent 1px 5px,#00000014 5px 6px,transparent 6px 9px),
+  radial-gradient(ellipse at 87% 2%,#c6a15c39 0%,#8c6b3b22 27%,transparent 66%),
+  radial-gradient(ellipse at 0% 40%,#5a6c8c23 0%,transparent 65%),
+  linear-gradient(132deg,#14161d 0%,#20242e 43%,#101219 100%);
+ background-size:auto,100% 58rem,100% 76rem,100% 100%;
+ background-position:0 0,top right,top left,0 0;
+ background-repeat:repeat,no-repeat,no-repeat,no-repeat;
+ background-attachment:scroll;
+}
+@media(max-width:670px){:root[data-tone="dark"] body{background-size:auto,100% 40rem,100% 52rem,100% 100%}}
+</style>
 </head>
 <body>
 <header><div class="header-inner"><div class="brandbar"><div class="brandmark" aria-hidden="true"><img src="./leltar-icon-192.png" alt="" width="44" height="44"></div><div class="brandtext"><span class="eyebrow">LELTÁR25</span><span class="brandsub">Digitális termékkatalógus</span></div><button id="tone-toggle" class="button" type="button" aria-label="Világos vagy sötét megjelenés váltása"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg><span>Világos</span></button></div><h1>Termékkatalógus</h1><p>Keresés névre, márkára, típusra vagy cipőcikkszámra. Az árak a leltárból származnak.</p></div></header>
