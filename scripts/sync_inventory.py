@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from openpyxl import load_workbook
+from shoe_lookup import lookup_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "catalog-live.json"
@@ -47,7 +48,8 @@ def links(cells):
 def main():
     html=(ROOT/"index.html").read_text(encoding="utf-8")
     initial=json.loads(re.search(r'<script[^>]*id="catalog-data"[^>]*>(.*?)</script>',html,re.S).group(1))
-    prev=json.loads(OUT.read_text(encoding="utf-8"))["items"] if OUT.exists() else initial
+    previous_snapshot=json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {"items":initial}
+    prev=previous_snapshot["items"]
     known={key(r):r for r in initial+prev}
     cats={norm(r["title"]):r["cat"] for r in initial+prev if r["cat"]!="Cipők"}
     req=urllib.request.Request(SOURCE,headers={"User-Agent":"LELTAR25 inventory sync/1.0"})
@@ -93,7 +95,8 @@ def main():
         if r.get("new_since"):
             r["new"]=NOW-dt.datetime.fromisoformat(r["new_since"])<dt.timedelta(days=1)
             if not r["new"]: r.pop("new_since")
-    snapshot={"updated_at":STAMP,"items":items}
+    lookup_state=lookup_rows(items,previous_snapshot,NOW,safe_link)
+    snapshot={"updated_at":STAMP,"items":items,"shoe_lookup":lookup_state}
     tmp=OUT.with_suffix(".tmp")
     tmp.write_text(json.dumps(snapshot,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
     tmp.replace(OUT)
