@@ -106,7 +106,7 @@ def extract_image(html,page_url):
     for p in products:
         candidates.extend(image_candidates(p.get("image")))
     title=" ".join(parser.meta.get("og:title",[])).lower()
-    if any(v in title for v in ("access denied","just a moment","captcha","page not found","404 not found")):return None
+    if any(v in title for v in ("access denied","just a moment","captcha","page not found","404 not found","not a bot")):return None
     # The original product URL is curated by the catalogue owner; prefer Product
     # structured data, then that page's declared preview image (not arbitrary imgs).
     for k in ("og:image:secure_url","og:image","og:image:url","twitter:image","twitter:image:src","image"):
@@ -147,7 +147,59 @@ def age_hours(entry,now):
 # Exact manufacturer model match, verified against the official product page.
 VERIFIED_MODELS = {"MAD1100DADK": {"url": "https://web-res.midea.com/content/dam/midea-aem/nl/nl-en/small-domestic-appliance/small-domestic-appliance/air-fryer/mad1100dadk/1-MAD1100DADK-Two-Zone-Air-Fryer-MF-CY110A-Product-Image-Front-pc.png/jcr:content/renditions/1-MAD1100DADK-Two-Zone-Air-Fryer-MF-CY110A-Product-Image-Front-pc.webp", "source": "https://www.midea.com/nl-en/small-appliances/air-fryers/air-fryer-11l.mad1100dadk"}}
 
+VERIFIED_SOURCE_IMAGES = {
+  "https://www.bauknecht.de/bauknecht-insel-dunstabzugshaube-dbif-93-lb-x-859991557330/p": {
+    "url": "https://bauknechtde.vtexassets.com/arquivos/ids/166950-800-auto?v=638983617698670000&width=800&height=auto&aspect=true",
+    "source": "https://www.bauknecht.de/bauknecht-insel-dunstabzugshaube-dbif-93-lb-x-859991557330/p",
+    "model": "DBIF 93 LB X"
+  },
+  "https://www.bauknecht.de/bauknecht-induktionskochfeld-bs-3560b-cpne-869991682810/p": {
+    "url": "https://bauknechtde.vtexassets.com/arquivos/ids/261291-800-auto?v=639166320618270000&width=800&height=auto&aspect=true",
+    "source": "https://www.bauknecht.de/bauknecht-induktionskochfeld-bs-3560b-cpne-869991682810/p",
+    "model": "BS 3560B CPNE"
+  },
+  "https://www.bauknecht.de/bauknecht-einbauhaube-dbhbs-64-lm-x-859991557270/p": {
+    "url": "https://bauknechtde.vtexassets.com/arquivos/ids/167110-800-auto?v=638797954127130000&width=800&height=auto&aspect=true",
+    "source": "https://www.bauknecht.de/bauknecht-einbauhaube-dbhbs-64-lm-x-859991557270/p",
+    "model": "DBHBS 64 LM X"
+  },
+  "https://www.bauknecht.de/bauknecht-teilintegrierter-geschirrspueler-60-cm-farbe-edelstahl-bksv1-pam-869991724360/p": {
+    "url": "https://bauknechtde.vtexassets.com/arquivos/ids/257602-800-auto?v=639039845584370000&width=800&height=auto&aspect=true",
+    "source": "https://www.bauknecht.de/bauknecht-teilintegrierter-geschirrspueler-60-cm-farbe-edelstahl-bksv1-pam-869991724360/p",
+    "model": "BKSV1 PAM"
+  },
+  "https://www.bauknecht.de/bauknecht-elektrischer-einbaubackofen-farbe-schwarz-hydrolyse-bbi5s8hm1sk-859991680550/p": {
+    "url": "https://bauknechtde.vtexassets.com/arquivos/ids/254042-800-auto?v=638983618628700000&width=800&height=auto&aspect=true",
+    "source": "https://www.bauknecht.de/bauknecht-elektrischer-einbaubackofen-farbe-schwarz-hydrolyse-bbi5s8hm1sk-859991680550/p",
+    "model": "BBI5S8HM1SK"
+  },
+  "https://www.bauknecht.de/bauknecht-freistehende-kuehl-gefrierkombination-kgdnf-20c-in-859991731790/p": {
+    "url": "https://bauknechtde.vtexassets.com/arquivos/ids/259964-800-auto?v=639075615002600000&width=800&height=auto&aspect=true",
+    "source": "https://www.bauknecht.de/bauknecht-freistehende-kuehl-gefrierkombination-kgdnf-20c-in-859991731790/p",
+    "model": "KGDNF 20C IN"
+  },
+  "https://www.bauknecht.de/bauknecht-freistehende-kuehl-gefrierkombination-nofrost-kdnf-203c-in-859991733350/p": {
+    "url": "https://bauknechtde.vtexassets.com/arquivos/ids/259320-800-auto?v=639008185323930000&width=800&height=auto&aspect=true",
+    "source": "https://www.bauknecht.de/bauknecht-freistehende-kuehl-gefrierkombination-nofrost-kdnf-203c-in-859991733350/p",
+    "model": "KDNF 203C IN"
+  },
+  "https://www.bauknecht.de/bauknecht-toplader-waschmaschine-6-0-kg-wmt-612-b6-859991697130/p": {
+    "url": "https://bauknechtde.vtexassets.com/arquivos/ids/261865-800-auto?v=639202576064430000&width=800&height=auto&aspect=true",
+    "source": "https://www.bauknecht.de/bauknecht-toplader-waschmaschine-6-0-kg-wmt-612-b6-859991697130/p",
+    "model": "WMT 612 B6"
+  },
+  "https://www.bauknecht.de/bauknecht-frontlader-waschmaschine-9-0-kg-b-wm-9a9-bs-869991729610/p": {
+    "url": "https://bauknechtde.vtexassets.com/arquivos/ids/257638-800-auto?v=639078204800100000&width=800&height=auto&aspect=true",
+    "source": "https://www.bauknecht.de/bauknecht-frontlader-waschmaschine-9-0-kg-b-wm-9a9-bs-869991729610/p",
+    "model": "B WM 9A9 BS"
+  }
+}
+
 def verified_model(row):
+    for source in row.get("links",[]):
+        entry=VERIFIED_SOURCE_IMAGES.get(source)
+        if entry and row.get("model","").upper().startswith("BAUKNECHT "+entry["model"]+","):
+            return entry
     model=row.get("model","").upper()
     if re.search(r"\bMIDEA\b",model):
         for code,entry in VERIFIED_MODELS.items():

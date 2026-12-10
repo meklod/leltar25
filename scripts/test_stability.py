@@ -238,6 +238,11 @@ class ProductLookupTests(unittest.TestCase):
         with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
             products.enrich_products([old,new],{},q,NOW,search,lambda u:None)
         self.assertEqual(calls,[new["model"]]);self.assertEqual(q["count"],150)
+    def test_spaced_model_codes(self):
+        row=tech(model="BAUKNECHT DBIF 93 LB X, 90CM")
+        self.assertEqual(products.model_code(row),"DBIF 93 LB X")
+        self.assertTrue(products.exact_code("DBIF 93 LB X","Bauknecht DBIF 93 LB X Dunstabzugshaube"))
+        self.assertFalse(products.exact_code("DBIF 93 LB X","Bauknecht DBIF 93 LB XL"))
     def test_no_model_no_guess(self):
         row=tech(model="Generic 1500W 4L")
         self.assertEqual(products.model_code(row),"")

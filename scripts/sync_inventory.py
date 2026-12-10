@@ -176,7 +176,7 @@ def main():
     prior_quota=previous_snapshot.get("shoe_lookup",{})
     prior_used=int(prior_quota.get("count",0)) if prior_quota.get("month")==NOW.strftime("%Y-%m") else 0
     lookup_state=lookup_rows(sorted(items,key=lambda r:not r.get("new")),previous_snapshot,NOW,safe_link)
-    remaining=max(0,3-(lookup_state["count"]-prior_used))
+    remaining=max(0,6-(lookup_state["count"]-prior_used))
     try:
         image_state=enrich_images(items,previous_snapshot,lookup_state,NOW)
     except Exception:

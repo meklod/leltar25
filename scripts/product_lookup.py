@@ -10,7 +10,7 @@ from shoe_lookup import compact, sku_match, site_identity, domain, recent
 from image_lookup import https_url, usable_image, lookup_page
 
 LIMIT=150
-PER_RUN=3
+PER_RUN=6
 MAKERS=("midea.com","bosch-home.com","bosch.com","bauknecht.de","beko.com","samsung.com","lg.com","philips.com","electrolux.com","makita.com","makita.hu","grundig.com","ariete.net","nike.com","adidas.com","puma.com","sony.com","hisense.com","haier.com","whirlpool.com","gorenje.com","asus.com","lenovo.com","hp.com","dell.com","acer.com","jbl.com")
 def identity(row):
     raw=row.get("title","") if row.get("cat")=="Cipők" else row.get("title","")+"|"+row.get("model","")
@@ -22,6 +22,13 @@ def model_code(row):
         return sku if len(compact(sku))>=5 and re.search(r"\d",sku) else ""
     prefix=re.split(r"[,;]",row.get("model",""),maxsplit=1)[0].strip()
     tokens=re.findall(r"[A-Za-z0-9][A-Za-z0-9./+_-]*",prefix)
+    # Manufacturer model designations often contain spaces (e.g. DBIF 93 LB X).
+    if len(tokens)>=3 and tokens[0].lower() in ("bauknecht","beko","indesit") and len(tokens)<=7:
+        code=" ".join(tokens[1:])
+        if len(compact(code))>=5 and re.search(r"\d",code) and not re.search(r"\b(?:KG|LITER|CM|WATT)\b",code,re.I):return code
+    # Short codes must include a recognizable brand to avoid generic matches.
+    if len(tokens)>=2 and tokens[0].lower() in ("girmi","sonoff") and len(compact(tokens[-1]))>=4:
+        return tokens[0]+" "+tokens[-1]
     for n,token in enumerate(tokens):
         code=compact(token)
         if len(code)>=5 and re.search(r"[a-z]",code) and re.search(r"\d",code) and not re.fullmatch(r"\d+(?:l|liter|kg|w|kw|cm|mm|db|v|mah|hz|inch)",code):
@@ -29,6 +36,11 @@ def model_code(row):
         if n>0 and token.isdigit() and len(token)>=4 and n+1<len(tokens) and re.fullmatch(r"[A-Za-z]{2,6}",tokens[n+1]):
             return " ".join(tokens[n-1:n+2])
     return ""
+
+def exact_code(code,value):
+    tokens=re.findall(r"[A-Za-z0-9]+",str(value))
+    target=compact(code)
+    return len(target)>=5 and any(compact("".join(tokens[i:i+n]))==target for i in range(len(tokens)) for n in range(1,8))
 
 def choose(row,results):
     code=model_code(row)
@@ -38,12 +50,12 @@ def choose(row,results):
         if not isinstance(hit,dict):continue
         title=str(hit.get("title",""))
         link=https_url(hit.get("link"))
-        if not link or not sku_match(code,title):continue
+        if not link or not exact_code(code,title):continue
         host=domain(link)
         path=urllib.parse.unquote(urllib.parse.urlsplit(link).path)
         if path in ("","/") or re.search(r"/(?:search|category|collections?|catalog|forum|blog)(?:/|$)",path,re.I):continue
         official=any(host==x or host.endswith("."+x) for x in MAKERS)
-        in_url=sku_match(code,path)
+        in_url=exact_code(code,path)
         candidates.append((official,in_url,host,link,hit))
     if not candidates:return []
     # Exact title code plus manufacturer, or agreement of independent sites.
