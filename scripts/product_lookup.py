@@ -123,8 +123,15 @@ def apply(row,entry):
         row["image_source"]=https_url(entry.get("source")) or link
         if entry.get("confidence")=="image_approximate":row["image_confidence"]="approximate"
 
+def apply_generated(row):
+    # Explicit, curated AI illustration for a known unlinked item, not a real photo.
+    if row.get("image_url") or row.get("links") or row.get("lookup_url") or model_code(row):return
+    if row.get("title","").strip().casefold()=="munkavédelmi cipő" and row.get("model","").strip().casefold()=="cerva yuwill mf esd, s1p sandal,":
+        row["image_url"]="https://meklod.github.io/leltar25/images/ai-cerva-yuwill.webp"
+        row["image_confidence"]="generated"
+
 def complete(row):
-    return bool(row.get("image_url") and (row.get("links") or row.get("lookup_url")))
+    return bool(row.get("image_url") and (row.get("links") or row.get("lookup_url") or row.get("image_confidence")=="generated"))
 
 def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,per_run=PER_RUN,image_search_fn=None):
     old=previous.get("product_lookup",{}).get("cache",{})
@@ -137,7 +144,9 @@ def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,
     attempted=0
     cooldown=recent(quota.get("last_error_at"),now,dt.timedelta(hours=6))
     result="not_needed" if token else "not_configured"
-    for r in items:apply(r,cache.get(identity(r),{}))
+    for r in items:
+        apply(r,cache.get(identity(r),{}))
+        apply_generated(r)
     # New rows first; within each group retry oldest or never checked first.
     attempted_keys=set()
     candidates=sorted(items,key=lambda r:(not bool(r.get("new")),cache.get(identity(r),{}).get("checked") or ""))

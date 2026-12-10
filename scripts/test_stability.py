@@ -282,6 +282,15 @@ class ProductLookupTests(unittest.TestCase):
             products.enrich_products([row],{},self.quota(),NOW,image_search_fn=lambda r,t:[hit])
         self.assertEqual(row["image_url"],hit["original"])
         self.assertEqual(row["image_confidence"],"approximate")
+    def test_generated_illustration_only_for_unlinked_item(self):
+        row=tech(title="MUNKAVÉDELMI CIPŐ",model="CERVA YUWILL MF ESD, S1P SANDAL,")
+        products.apply_generated(row)
+        self.assertEqual(row["image_confidence"],"generated")
+        self.assertTrue(products.complete(row))
+        linked=tech(title=row["title"],model=row["model"])
+        linked["links"]=["https://example.com/p"]
+        products.apply_generated(linked)
+        self.assertNotIn("image_url",linked)
     def test_existing_link_retained(self):
         row=tech(model="Samsung WW90T554DAE")
         row["links"]=["https://original.example/p"]
