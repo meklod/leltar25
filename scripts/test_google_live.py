@@ -23,6 +23,8 @@ def main():
     previous=json.loads((TEST/"catalog-live.json").read_text(encoding="utf-8"))
     status=json.loads((TEST/"sync-status.json").read_text(encoding="utf-8"))
     event=os.environ.get("GITHUB_EVENT_NAME","local")
+    external=event=="workflow_dispatch" and os.environ.get("TRIGGER_SOURCE")=="cron-job.org"
+    automatic=event=="schedule" or external
     # Use the exact production importer and lookup code, but only the test workbook and path.
     inv.SOURCE=SOURCE
     inv.OUT=TEST/"catalog-live.json"
@@ -51,12 +53,18 @@ def main():
     else:
         check("Both test products absent",not tv and not shoe)
         check("Count returned to baseline",len(rows)==len(baseline["items"]))
-        stage="deletion" if status.get("addition_scheduled_at") else "baseline"
+        stage="deletion" if status.get("addition_scheduled_at") or status.get("addition_external_at") else "baseline"
     stamp=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     report={"checked_at":stamp,"outcome":"success","event":event,"run_id":os.environ.get("GITHUB_RUN_ID"),"last_success_at":snap["updated_at"],"consecutive_failures":0,"item_count":len(rows),"stage":stage,"checks":checks,"addition_scheduled_at":status.get("addition_scheduled_at"),"deletion_scheduled_at":status.get("deletion_scheduled_at")}
-    if event=="schedule":
-        if stage=="addition" and not report["addition_scheduled_at"]:report["addition_scheduled_at"]=stamp
-        if stage=="deletion":report["deletion_scheduled_at"]=stamp
+    report["trigger_source"]="cron-job.org" if external else event
+    report["addition_external_at"]=status.get("addition_external_at")
+    report["deletion_external_at"]=status.get("deletion_external_at")
+    if external:
+        if stage=="addition" and not report["addition_external_at"]:report["addition_external_at"]=stamp
+        if stage=="deletion":report["deletion_external_at"]=stamp
+    if automatic:
+        if event=="schedule" and stage=="addition" and not report["addition_scheduled_at"]:report["addition_scheduled_at"]=stamp
+        if event=="schedule" and stage=="deletion":report["deletion_scheduled_at"]=stamp
         report["last_scheduled_at"]=stamp
         report["last_scheduled_outcome"]="success"
     inv.write_json(TEST/"sync-status.json",report)
