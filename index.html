@@ -647,7 +647,7 @@ if(typeof document!=='undefined'){
    try{const r=await fetch(url+(url.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store',credentials:'omit',signal:ctrl.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(timer)}
  }
  async function loadWithFallback(primary,backup,accept,online){
-   if(online){try{return accept(await getJSON(primary))}catch(e){}}
+   if(online){try{const result=accept(await getJSON(primary));if(result!==false)return result}catch(e){}}
    return accept(await getJSON(backup,online?10000:3000));
  }
  async function checkInventory(force=false){

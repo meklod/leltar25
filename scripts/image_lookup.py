@@ -144,6 +144,16 @@ def age_hours(entry,now):
     try:return (now-dt.datetime.fromisoformat(entry["checked"])).total_seconds()/3600
     except (ValueError,TypeError,KeyError):return float("inf")
 
+# Exact manufacturer model match, verified against the official product page.
+VERIFIED_MODELS = {"MAD1100DADK": {"url": "https://web-res.midea.com/content/dam/midea-aem/nl/nl-en/small-domestic-appliance/small-domestic-appliance/air-fryer/mad1100dadk/1-MAD1100DADK-Two-Zone-Air-Fryer-MF-CY110A-Product-Image-Front-pc.png/jcr:content/renditions/1-MAD1100DADK-Two-Zone-Air-Fryer-MF-CY110A-Product-Image-Front-pc.webp", "source": "https://www.midea.com/nl-en/small-appliances/air-fryers/air-fryer-11l.mad1100dadk"}}
+
+def verified_model(row):
+    model=row.get("model","").upper()
+    if re.search(r"\bMIDEA\b",model):
+        for code,entry in VERIFIED_MODELS.items():
+            if re.search(r"(?<![A-Z0-9])"+re.escape(code)+r"(?![A-Z0-9])",model):return entry
+    return None
+
 def sources(row,shoe_cache):
     links=list(row.get("links",[]))
     if row.get("lookup_url"):links.append(row["lookup_url"])
@@ -179,6 +189,9 @@ def enrich_images(items,previous,shoe_state,now,fetch=lookup_page,limit=MAX_PER_
     found=0
     for row,urls in zip(items,row_sources):
         row.pop("image_url",None);row.pop("image_source",None)
+        verified=verified_model(row)
+        if verified:
+            row["image_url"]=verified["url"];row["image_source"]=verified["source"];found+=1;continue
         for u in urls:
             entry=cache.get(u,{})
             image=usable_image(entry.get("url"),u)
