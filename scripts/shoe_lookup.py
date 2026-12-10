@@ -48,6 +48,11 @@ def model_name(title, sku):
     if m and not re.search(r"\b(?:buy|sale|price|shop|cipő|shoe[s]?|sneaker[s]?|men|women|férfi|női|akció|ár|review|size|online)\b",part,re.I):
         return part
     return ""
+def site_identity(host):
+    parts=host.split(".")
+    suffix=".".join(parts[-2:])
+    return ".".join(parts[-3:]) if suffix in {"co.uk","com.au","co.nz","co.jp","com.br","co.za"} and len(parts)>2 else suffix
+
 def choose(sku, results):
     candidates={}
     for hit in results[:12]:
@@ -55,19 +60,31 @@ def choose(sku, results):
         link=str(hit.get("link",""))
         host=domain(link)
         if not host or not (sku_match(sku,title) or sku_match(sku,urllib.parse.unquote(link))): continue
+        path=urllib.parse.urlsplit(link).path
+        if re.search(r"/(?:search|category|collections?|catalog)(?:/|$)",path,re.I): continue
         model=model_name(title,sku)
         if not model: continue
-        k=compact(model)
-        candidates.setdefault(k,[]).append((host,model,link))
-    ranked=sorted(candidates.values(),key=lambda rows:len({r[0] for r in rows}),reverse=True)
-    if not ranked: return None
-    best=ranked[0]
-    official=[r for r in best if any(r[0]==h or r[0].endswith("."+h) for h in OFFICIAL)]
-    score=len({r[0] for r in best})
-    if not official and score<2: return None
-    if len(ranked)>1 and len({r[0] for r in ranked[1]})>=score and not official: return None
-    chosen=official[0] if official else best[0]
+        official=any(host==h or host.endswith("."+h) for h in OFFICIAL)
+        candidates.setdefault(compact(model),[]).append((host,model,link,official))
+    if not candidates: return None
+    official_groups=[rows for rows in candidates.values() if any(r[3] for r in rows)]
+    if len(official_groups)>1: return None
+    if official_groups:
+        chosen=next(r for r in official_groups[0] if r[3])
+    else:
+        score=lambda rows:len({site_identity(r[0]) for r in rows})
+        ranked=sorted(candidates.values(),key=score,reverse=True)
+        if score(ranked[0])<2 or (len(ranked)>1 and score(ranked[1])>=score(ranked[0])): return None
+        chosen=ranked[0][0]
     return {"model":chosen[1],"url":chosen[2]}
+
+def recent(stamp, now, delta):
+    try:
+        age=now-dt.datetime.fromisoformat(stamp)
+        return dt.timedelta(0)<=age<delta
+    except (ValueError,TypeError):
+        return False
+
 def lookup_rows(items, previous_snapshot, now, safe_link):
     state=previous_snapshot.get("shoe_lookup",{})
     month=now.strftime("%Y-%m")
@@ -75,6 +92,12 @@ def lookup_rows(items, previous_snapshot, now, safe_link):
     cache=dict(state.get("cache",{}))
     token=os.environ.get("SERPAPI_KEY","").strip()
     attempted=0
+    last_success=state.get("last_success_at")
+    last_error=state.get("last_error_at")
+    last_attempt=state.get("last_attempt_at")
+    cooldown=recent(last_error,now,dt.timedelta(hours=6))
+    result_status="not_needed" if token else "not_configured"
+    pending=0
     for row in items:
         if row.get("cat")!="Cipők": continue
         sku=row["title"]
@@ -83,41 +106,46 @@ def lookup_rows(items, previous_snapshot, now, safe_link):
         if entry.get("model"):
             if not row.get("model"): row["model"]=entry["model"]
             if not row.get("links") and safe_link(entry.get("url","")): row["lookup_url"]=safe_link(entry["url"])
+        if row.get("model") and (row.get("links") or row.get("lookup_url")): continue
+        pending+=1
+        if not token or attempted>=3 or usage>=150 or cooldown: continue
+        if entry.get("status") in ("no_match","error") and recent(entry.get("checked"),now,dt.timedelta(days=7) if entry["status"]=="no_match" else dt.timedelta(hours=6)):
             continue
-        if row.get("model") and row.get("links"): continue
-        if not token or attempted>=3 or usage>=150: continue
-        try:
-            if entry.get("checked") and entry.get("status") in ("no_match","error") and now-dt.datetime.fromisoformat(entry["checked"])<(dt.timedelta(days=7) if entry["status"]=="no_match" else dt.timedelta(hours=6)): continue
-        except ValueError: pass
         attempted+=1
         usage+=1
-        cache[code]={"checked":now.isoformat(timespec="seconds")}
+        stamp=now.isoformat(timespec="seconds")
+        last_attempt=stamp
+        cache[code]={"checked":stamp}
         try:
             params={"engine":"google","q":'"'+sku+'" shoe sneakers',"hl":"en","gl":"us","api_key":token}
             url="https://serpapi.com/search.json?"+urllib.parse.urlencode(params)
-            req=urllib.request.Request(url,headers={"User-Agent":"LELTAR25 inventory sync/1.0"})
+            req=urllib.request.Request(url,headers={"User-Agent":"LELTAR25 inventory sync/2.0"})
             with urllib.request.urlopen(req,timeout=15) as response:
                 result=json.loads(response.read(2*1024*1024))
             if result.get("error"):
-                cache[code]["status"]="error"
-                print("Search service returned an error.")
-                break
+                raise RuntimeError("Search provider rejected request")
+            last_success=stamp
+            last_error=None
+            result_status="ok"
             cache[code]["status"]="no_match"
             match=choose(sku,result.get("organic_results",[]))
-            if match:
+            if match and safe_link(match["url"]):
                 cache[code].update(match)
                 cache[code]["status"]="matched"
                 if not row.get("model"): row["model"]=match["model"]
-                if not row.get("links") and safe_link(match["url"]): row["lookup_url"]=safe_link(match["url"])
-        except urllib.error.HTTPError as exc:
+                if not row.get("links"): row["lookup_url"]=safe_link(match["url"])
+                pending-=1
+        except Exception as exc:
             cache[code]["status"]="error"
-            print(f"Search service HTTP status: {exc.code}")
-            break
-        except Exception:
-            cache[code]["status"]="error"
-            # Do not log request URLs or API keys. Inventory sync still succeeds.
-            print("Optional shoe lookup unavailable; retaining inventory data.")
-            break
-    if not token: print("Optional shoe search disabled: SERPAPI_KEY not configured.")
-    else: print(f"Shoe lookup: {attempted} attempted; {usage}/150 monthly local limit.")
-    return {"month":month,"count":usage,"cache":cache}
+            last_error=stamp
+            cooldown=True
+            result_status="error"
+            if isinstance(exc,urllib.error.HTTPError):
+                print(f"Search service HTTP status: {exc.code}")
+            else:
+                print("Optional shoe lookup unavailable; retaining inventory data.")
+            # Keep applying cached matches to later rows even if the API is down.
+    if token and not attempted and pending:
+        result_status="cooldown" if cooldown else ("limit" if usage>=150 else "deferred")
+    print(f"Shoe lookup: {attempted} attempted; {usage}/150 monthly local limit; {result_status}.")
+    return {"month":month,"count":usage,"limit":150,"cache":cache,"configured":bool(token),"result":result_status,"pending":pending,"last_success_at":last_success,"last_error_at":last_error,"last_attempt_at":last_attempt}
