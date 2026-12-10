@@ -7,6 +7,7 @@ from unittest.mock import patch
 from openpyxl import Workbook
 import sync_inventory as inv
 import shoe_lookup as shoes
+import image_lookup as images
 
 NOW=dt.datetime(2026,12,10,18,tzinfo=dt.timezone.utc)
 def tech(row=4,title="MOSÓGÉP",model="TEST",price="20 000 Ft",gar="",new=False,**kw):
@@ -166,6 +167,44 @@ class SearchTests(unittest.TestCase):
         with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
             state=shoes.lookup_rows([r],{"shoe_lookup":{"cache":cache}},NOW,inv.safe_link)
             self.assertEqual(r["model"],"Nike Dunk Low Retro");self.assertEqual(r["lookup_url"],"https://example.org/p");self.assertEqual(state["count"],0)
+
+class ImageTests(unittest.TestCase):
+    def test_structured_product_image(self):
+        html='<script type="application/ld+json">{"@graph":[{"@type":"Organization","image":"/logo.png"},{"@type":"Product","image":[{"url":"/p.jpg"}]}]}</script><meta property="og:image" content="/other.jpg">'
+        self.assertEqual(images.extract_image(html,"https://shop.example/p/1"),"https://shop.example/p.jpg")
+    def test_og_and_unsafe(self):
+        html='<meta property="og:image" content="javascript:alert(1)"><meta property="og:image" content="https://127.0.0.1/p.jpg"><meta name="twitter:image" content="//cdn.example/product.png">'
+        self.assertEqual(images.extract_image(html,"https://shop.example/p"),"https://cdn.example/product.png")
+        self.assertIsNone(images.extract_image('<meta property="og:image" content="/logo.png">',"https://shop.example/p"))
+        self.assertIsNone(images.extract_image('<meta property="og:image" content="/product.png">',"https://shop.example/"))
+    def test_cache_and_retry(self):
+        rows=[tech(),shoe()]
+        rows[0]["links"]=["https://shop.example/one"]
+        rows[1]["links"]=["https://shop.example/two"]
+        calls=[]
+        def fetch(url):
+            calls.append(url)
+            return {"url":"https://cdn.example/one.png","source":url} if url.endswith("/one") else None
+        state=images.enrich_images(rows,{}, {},NOW,fetch)
+        self.assertEqual(state["found"],1);self.assertEqual(len(calls),2)
+        self.assertEqual(rows[0]["image_url"],"https://cdn.example/one.png")
+        self.assertNotIn("image_url",rows[1])
+        second=[dict(x) for x in rows]
+        state2=images.enrich_images(second,{"image_lookup":state},{},NOW+dt.timedelta(minutes=15),fetch)
+        self.assertEqual(len(calls),2);self.assertEqual(state2["found"],1)
+        second[0]["links"]=["https://shop.example/changed"]
+        images.enrich_images(second,{"image_lookup":state2},{},NOW+dt.timedelta(minutes=30),fetch)
+        self.assertNotIn("image_url",second[0])
+    def test_existing_sku_fallback(self):
+        row=shoe()
+        cached={"cache":{"dd1391100":{"model":"Nike Dunk Low","url":"https://shop.example/sku"}}}
+        state=images.enrich_images([row],{},cached,NOW,lambda u:{"url":"https://cdn.example/shoe.png","source":u})
+        self.assertEqual(state["found"],1);self.assertEqual(row["image_source"],"https://shop.example/sku")
+    def test_failure_does_not_break_import(self):
+        row=tech();row["links"]=["https://shop.example/one"]
+        def fail(url):raise OSError("network")
+        state=images.enrich_images([row],{}, {},NOW,fail)
+        self.assertEqual(state["found"],0);self.assertEqual(row["price"],"20 000 Ft")
 
 if __name__=="__main__":
     unittest.main(verbosity=2)

@@ -22,6 +22,8 @@ def main():
     def row(id,title,cat,new_since):
         return {"row":id,"title":title,"model":title+" AUDIT TEST","price":"89 000 Ft","new":True,"new_since":new_since,"links":[],"cat":cat}
     tv=row(9001,"TV AUDIT","TV audit",recent)
+    tv["image_url"]="https://images.example.test/tv.png"
+    tv["image_source"]="https://example.test/tv"
     unknown=row(9002,"AKVÁRIUM AUDIT","Akvárium audit",recent)
     old=row(9003,"RÉGI AUDIT","Régi audit",expired)
     active={"schema":2,"updated_at":stamp,"items":rows+[tv,unknown,old],"shoe_lookup":{"month":now.strftime("%Y-%m"),"count":2,"limit":150,"configured":True,"result":"not_needed","pending":0,"cache":{}}}
@@ -47,6 +49,10 @@ def main():
                         value=health if "sync-status.json" in r.request.url else active
                         r.fulfill(status=200,content_type="application/json",headers={"Access-Control-Allow-Origin":"*"},body=json.dumps(value))
                     context.route("https://raw.githubusercontent.com/**",route)
+                    # Local fixture: real valid raster, no external image traffic required.
+                    import base64
+                    png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0uUAAAAASUVORK5CYII=")
+                    context.route("https://images.example.test/**",lambda r:r.fulfill(status=200,content_type="image/png",body=png))
                     page=context.new_page()
                     errors=[]
                     page.on("pageerror",lambda e: errors.append(str(e)))
@@ -69,6 +75,9 @@ def main():
                     expect(page.locator("#counter")).to_have_text("1 találat")
                     assert not page.evaluate("document.documentElement.classList.contains('category-modal-open')")
                     checked("subcategory selection and scroll restore")
+                    expect(page.locator("#results .product-thumb")).to_have_count(1)
+                    expect(page.locator("#results .product-thumb")).to_be_disabled()
+                    checked("small or unavailable product preview stays a placeholder")
                     page.locator("#category-open").click()
                     page.locator("#category-search").fill("akvarium")
                     expect(page.locator("#category-list")).to_contain_text("Akvárium audit")
