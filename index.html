@@ -209,16 +209,47 @@ html.category-modal-open{overflow:hidden;overscroll-behavior:none}html.category-
 .health-bottom{padding:10px 16px calc(14px + env(safe-area-inset-bottom));display:grid;gap:8px}.health-bottom small{font-size:11px;color:var(--muted)}.health-bottom button{color:var(--gold)}
 @media(max-width:670px){#health-sheet{inset:auto 0 0;margin:0;width:100%;border-radius:25px 25px 0 0;border-bottom:0;max-height:88dvh}}
 </style>
+<style id="leltar-search-v4">
+.search-area{position:sticky;top:calc(8px + env(safe-area-inset-top));z-index:20;margin-top:0;padding:7px;border-radius:20px;background:var(--field);border:1px solid var(--edge);box-shadow:0 6px 22px #0002,inset 0 1px 0 var(--inset)}
+.search-toolbar{display:flex;align-items:center;gap:8px;min-width:0}
+.search-control{display:flex;align-items:center;gap:9px;min-width:0;flex:1;padding:0 8px 0 13px;border:1px solid var(--line);border-radius:14px;background:var(--bg);min-height:50px}
+.search-control:focus-within{border-color:var(--gold);box-shadow:0 0 0 2px var(--glow)}
+.search-control>svg,.search-icon-button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.search-control>svg{color:var(--muted)}
+.search-control #q{border:0;background:transparent;box-shadow:none;padding:10px 0;min-height:48px;outline:none!important;min-width:0;flex:1;width:0;font-size:16px}
+#q::-webkit-search-cancel-button{display:none}
+.search-icon-button{display:grid;place-items:center;position:relative;flex:none;width:48px;min-height:48px;padding:0;border-radius:14px;border:1px solid var(--line);background:var(--tile);color:var(--gold);cursor:pointer}
+#search-clear{width:36px;min-height:44px;background:transparent;border:0;color:var(--muted);border-radius:12px}
+#filter-open[aria-pressed=true]{border-color:var(--gold);background:var(--highlight)}
+#filter-count{position:absolute;top:-4px;right:-4px;background:var(--gold);color:var(--bg);border-radius:20px;min-width:19px;height:19px;display:grid;place-items:center;font-size:11px;font-weight:800;border:1px solid var(--bg)}
+.search-active .status-panel{display:none}.search-active #quick{margin-top:12px}
+#results-heading{scroll-margin-top:calc(90px + env(safe-area-inset-top))}
+#filter-sheet{position:fixed;inset:0;margin:auto;padding:0;width:min(480px,calc(100% - 28px));max-width:none;max-height:85dvh;border:1px solid var(--edge);border-radius:25px;background:var(--bg);color:var(--ink);box-shadow:0 24px 80px #0007;overflow:hidden}
+#filter-sheet[open]{display:flex;flex-direction:column;animation:category-appear .22s ease-out}
+#filter-sheet::backdrop{background:#080b15a6;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#filter-close{width:44px;min-height:44px;border-radius:50%;padding:0;font-size:24px;color:var(--gold);flex:none}
+.filter-sheet-body{padding:18px;display:grid;gap:14px;overflow:auto;overscroll-behavior:contain}
+.filter-sheet-body .button{min-height:49px}.filter-sheet-body .filter-actions{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:10px}
+.filter-done{margin:0 18px calc(18px + env(safe-area-inset-bottom));background:var(--highlight);border-color:var(--edge);color:var(--highlight-ink);min-height:49px}
+.filter-sheet-body #new-only{width:100%;text-align:left;padding:12px 14px}
+.filter-sheet-body #new-only::after{content:'○';float:right;color:var(--gold);font-size:18px}
+.filter-sheet-body #new-only[aria-pressed=true]::after{content:'✓'}
+@media(min-width:671px){.search-area{padding:9px}.search-control{min-height:54px}.search-control #q{min-height:52px}.search-icon-button{width:54px;min-height:54px}}
+@media(max-width:670px){#filter-sheet{inset:auto 0 0;margin:0;width:100%;border-radius:25px 25px 0 0;border-bottom:0;max-height:88dvh}.search-area{border-radius:18px}}
+@media(prefers-reduced-motion:reduce){#filter-sheet[open]{animation:none}}
+</style>
 </head>
 <body>
 <header><div class="header-inner"><div class="brandbar"><div class="brandmark" aria-hidden="true"><img src="./leltar-icon-192.png" alt="" width="44" height="44"></div><div class="brandtext"><span class="eyebrow">LELTÁR25</span><span class="brandsub">Digitális termékkatalógus</span></div><button id="tone-toggle" class="button" type="button" aria-label="Világos vagy sötét megjelenés váltása"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg><span>Világos</span></button></div><h1>Termékkatalógus</h1><p>Keresés névre, márkára, típusra vagy cipőcikkszámra. Az árak a leltárból származnak.</p></div></header>
 <main>
 <section class="search-area" aria-label="Kereső és szűrők">
-<form id="filters" role="search"><div class="filters">
-<div class="field search"><label for="q">Keresés</label><input id="q" type="search" placeholder="pl. mosógép vagy FQ7262-702" autocomplete="off"></div>
+<form id="filters" role="search">
+<div class="search-toolbar"><div class="search-control"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="q" type="search" aria-label="Termék keresése" placeholder="Név, márka, cikkszám…" autocomplete="off" enterkeyhint="search"><button id="search-clear" type="button" class="search-icon-button" aria-label="Keresés törlése" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg></button></div>
+<button id="filter-open" class="search-icon-button" type="button" aria-label="Szűrők és rendezés" aria-haspopup="dialog" aria-controls="filter-sheet" aria-expanded="false" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--field)"/><circle cx="15" cy="17" r="2.5" fill="var(--field)"/></svg><span id="filter-count" hidden></span></button></div>
 <div class="field" hidden><label for="kind">Terméktípus</label><select id="kind"><option value="">Minden típus</option></select></div>
-<div class="field"><label for="sort">Rendezés</label><select id="sort"><option value="category">Terméktípus szerint</option><option value="asc">Ár szerint növekvő</option><option value="desc">Ár szerint csökkenő</option></select></div>
-</div><div class="filter-actions"><button class="button" type="button" id="new-only" aria-pressed="false">Csak az újak</button><button class="button reset" type="reset">Szűrők törlése</button></div></form>
+<dialog id="filter-sheet" aria-labelledby="filter-title"><div class="category-sheet-head"><div class="category-handle" aria-hidden="true"></div><div class="category-sheet-top"><div><h2 id="filter-title">Szűrők és rendezés</h2><p>A találatok azonnal frissülnek.</p></div><button id="filter-close" class="button" type="button" aria-label="Bezárás" autofocus>×</button></div></div>
+<div class="filter-sheet-body"><div class="field"><label for="sort">Rendezés</label><select id="sort"><option value="category">Terméktípus szerint</option><option value="asc">Ár szerint növekvő</option><option value="desc">Ár szerint csökkenő</option></select></div><button class="button" type="button" id="new-only" aria-pressed="false">Csak az újak</button><div class="filter-actions"><button id="filter-category" class="button" type="button">Kategóriák</button><button class="button reset" type="reset">Szűrők törlése</button></div></div><button id="filter-done" class="button filter-done" type="button">Találatok megjelenítése</button></dialog>
+</form>
 </section>
 <section class="status-panel" aria-label="Leltár áttekintése"><article class="fresh-card"><strong id="new-count">Újdonságok</strong><small id="fresh-note">Az új tételek megnyitása</small><button type="button" class="fresh-card-action" id="open-fresh" aria-labelledby="new-count fresh-note" aria-controls="results"></button></article><article class="fresh-card"><strong id="full-count">Teljes leltár</strong><small id="full-note">Koppints az összes tételhez</small><button type="button" class="fresh-card-action" id="open-all" aria-labelledby="full-count full-note" aria-controls="results"></button></article></section>
 <nav id="quick" aria-label="Termékkategóriák"><button id="category-open" class="button category-launch" type="button" aria-haspopup="dialog" aria-controls="category-sheet" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="category-launch-text"><strong>Kategóriák</strong><small id="category-current">Minden termék</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></nav>
@@ -408,13 +439,48 @@ if(typeof document!=='undefined'){
    byId('results-heading').textContent=fresh?'Új termékek':'Tételek';
    byId('counter').textContent=items.length+' találat';
    updateCategoryButton();
+   const searching=!!q.value.trim(),filterCount=Number(fresh)+Number(!!kind.value)+Number(sort.value!=='category');
+   document.documentElement.classList.toggle('search-active',searching);
+   byId('search-clear').hidden=!q.value;
+   byId('filter-open').setAttribute('aria-pressed',String(filterCount>0));
+   byId('filter-count').hidden=!filterCount;
+   byId('filter-count').textContent=String(filterCount);
+   byId('filter-done').textContent=items.length+' találat megjelenítése';
+   byId('filter-category').textContent=kind.value?categoryLabel(kind.value):'Kategóriák';
+   if(searching)byId('results-heading').textContent='Keresési találatok';
    out.replaceChildren();
    if(!items.length){out.append(node('p','empty',fresh&&!count?'Ebben a pillanatképben nincs új termék.':'Nincs találat. Próbálj rövidebb keresőkifejezést vagy másik terméktípust.'));return}
    if(sort.value!=='category'){const c=node('div','cards');items.forEach((r,j)=>c.append(card(r,j)));out.append(c);return}
    const group=new Map();items.forEach(x=>{if(!group.has(x.cat))group.set(x.cat,[]);group.get(x.cat).push(x)});
    for(const [key,rows] of group){const s=node('section','group'),h=node('div','group-head'),c=node('div','cards');h.append(node('h3','',key),node('span','group-count',rows.length+' tétel'));rows.forEach((r,j)=>c.append(card(r,j)));s.append(h,c);out.append(s)}
  }
- q.addEventListener('input',render);kind.addEventListener('change',render);sort.addEventListener('change',render);
+ const filterSheet=byId('filter-sheet'),filterOpen=byId('filter-open');
+ let filterScroll=0,filterBodyTop='';
+ function showFilter(){
+   if(filterSheet.open)return;
+   filterScroll=window.scrollY;filterBodyTop=document.body.style.top;
+   document.body.style.top=-filterScroll+'px';
+   document.documentElement.classList.add('category-modal-open');
+   filterOpen.setAttribute('aria-expanded','true');filterSheet.showModal();
+ }
+ function releaseFilter(){
+   if(filterSheet.open||filterOpen.getAttribute('aria-expanded')!=='true')return;
+   document.documentElement.classList.remove('category-modal-open');
+   document.body.style.top=filterBodyTop;filterOpen.setAttribute('aria-expanded','false');
+   window.scrollTo(0,filterScroll);filterOpen.focus({preventScroll:true});
+ }
+ function closeFilter(){if(filterSheet.open)filterSheet.close();releaseFilter()}
+ filterOpen.addEventListener('click',showFilter);
+ byId('filter-close').addEventListener('click',closeFilter);
+ byId('filter-done').addEventListener('click',closeFilter);
+ byId('filter-category').addEventListener('click',()=>{closeFilter();categoryOpen.click()});
+ filterSheet.addEventListener('close',releaseFilter);
+ filterSheet.addEventListener('cancel',e=>{e.preventDefault();closeFilter()});
+ filterSheet.addEventListener('click',e=>{if(e.target===filterSheet){const r=filterSheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeFilter()}});
+ q.addEventListener('input',()=>{render();const heading=byId('results-heading');if(q.value.trim()&&heading.getBoundingClientRect().top<document.querySelector('.search-area').getBoundingClientRect().bottom)heading.scrollIntoView({block:'start',behavior:'instant'})});
+ byId('search-clear').addEventListener('click',()=>{q.value='';render();q.focus({preventScroll:true})});
+ q.addEventListener('keydown',e=>{if(e.key==='Escape'&&q.value){e.preventDefault();q.value='';render()}});
+ kind.addEventListener('change',render);sort.addEventListener('change',render);
  btn.addEventListener('click',()=>{btn.setAttribute('aria-pressed',String(btn.getAttribute('aria-pressed')!=='true'));render()});
  function openListing(onlyNew){
    q.value='';kind.value='';sort.value='category';btn.setAttribute('aria-pressed',String(onlyNew));render();
@@ -469,7 +535,7 @@ if(typeof document!=='undefined'){
    line('Havi keresési keret (helyi számláló)',used===null?'Nincs adat':used+' / '+(lookup.limit||150),used>=150?'warn':'');
    line('Azonosításra váró cipők',Number.isInteger(lookup.pending)?String(lookup.pending):'Nincs adat');
    line('Helyi mentés',localSaved===true?'Sikeres':localSaved===false?'Nem elérhető – böngésző korlátozza':'Nincs még igazolva',localSaved===true?'ok':'warn');
-   line('Alkalmazás verziója','LELTÁR25 · 3.0 stabilitási kiadás');
+   line('Alkalmazás verziója','LELTÁR25 · 3.1 keresőfrissítés');
    healthList.append(g);
  }
  function setSyncStatus(note=''){
@@ -556,7 +622,7 @@ if(typeof document!=='undefined'){
  async function check(auto){if(checking||!navigator.onLine||document.hidden||Date.now()-last<10000)return;checking=true;last=Date.now();try{
    const u=new URL(appURL);u.searchParams.set('_check',Date.now().toString());
    const r=await fetch(u,{cache:'no-store',credentials:'same-origin'});if(!r.ok)return;const d=new DOMParser().parseFromString(await r.text(),'text/html');if(!d.getElementById('catalog-data'))return;
-   if(signature(d)!==initial){updateFound=true;banner.hidden=false;const busy=document.getElementById('health-sheet')?.open||document.getElementById('category-sheet')?.open||document.getElementById('q').value||document.getElementById('kind').value||document.getElementById('sort').value!=='category'||document.getElementById('new-only').getAttribute('aria-pressed')==='true';if(auto&&!busy){let allowed=true;try{const k='leltar25-auto-reload',prev=Number(sessionStorage.getItem(k)||0);allowed=Date.now()-prev>30000;if(allowed)sessionStorage.setItem(k,String(Date.now()))}catch(e){allowed=false}if(allowed)refresh()}}
+   if(signature(d)!==initial){updateFound=true;banner.hidden=false;const busy=document.getElementById('health-sheet')?.open||document.getElementById('category-sheet')?.open||document.getElementById('filter-sheet')?.open||document.getElementById('q').value||document.getElementById('kind').value||document.getElementById('sort').value!=='category'||document.getElementById('new-only').getAttribute('aria-pressed')==='true';if(auto&&!busy){let allowed=true;try{const k='leltar25-auto-reload',prev=Number(sessionStorage.getItem(k)||0);allowed=Date.now()-prev>30000;if(allowed)sessionStorage.setItem(k,String(Date.now()))}catch(e){allowed=false}if(allowed)refresh()}}
  }catch(e){}finally{checking=false}}
  reload.addEventListener('click',refresh);
  statusSync();window.addEventListener('online',()=>{statusSync();check(false)});window.addEventListener('offline',statusSync);
