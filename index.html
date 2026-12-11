@@ -387,12 +387,51 @@ const categoryExact=new Map(defaultCategoryGroups.flatMap(g=>g.exact.map(t=>[nor
 const rulePriority=['shoes','sport','kids','kitchen','garden','large','lighting','tools','electronics','home'];
 const categoryRules=rulePriority.map(id=>[id,new RegExp(defaultCategoryGroups.find(g=>g.id===id).pattern,'i')]);
 function isPhoneType(value){return /\b(?:iphone|mobiltelefon\w*|okostelefon\w*|smartphone\w*|telefon\w*|galaxy\s+(?:s|a|m|z|f)\s*\d\w*|galaxy\s+(?:fold|flip)|(?:google\s+)?pixel\s+\d\w*|redmi(?:\s+note)?\s+\d\w*|poco\s+[xfm]\d\w*|oneplus\s+\d\w*|huawei\s+(?:p|mate)\s*\d\w*|(?:motorola\s+)?moto\s+g\s*\d\w*|motorola\s+edge)\b/.test(normalize(value))}
+const standardCategoryRules=[
+ ['Telefontartozékok','electronics',/\b(?:telefontok\w*|telefontarto\w*|mobiltelefon tok|iphone tok|kijelzovedo\w*|uvegfolia\w*)\b/],
+ ['Tabletek','electronics',/\b(?:ipad|tablet\w*|galaxy tab|redmi pad|surface pro)\b/],
+ ['Fülhallgatók','electronics',/\b(?:airpods|galaxy buds|fulhallgato\w*|fejhallgato\w*|headset\w*|earbuds)\b/],
+ ['Okosórák','electronics',/\b(?:apple watch|galaxy watch|okosora\w*|smartwatch\w*)\b/],
+ ['Mobiltelefonok','electronics',/\b(?:iphone|mobiltelefon\w*|okostelefon\w*|smartphone\w*|telefon\w*|galaxy\s+(?:s|a|m|z|f)\s*\d\w*|galaxy\s+(?:fold|flip)|(?:google\s+)?pixel\s+\d\w*|redmi(?:\s+note)?\s+\d\w*|poco\s+[xfm]\d\w*|oneplus\s+\d\w*|huawei\s+(?:p|mate)\s*\d\w*|(?:motorola\s+)?moto\s+g\s*\d\w*|motorola\s+edge)\b/],
+ ['Laptopok','electronics',/\b(?:macbook|laptop\w*|notebook\w*|thinkpad|ideapad|vivobook|zenbook|elitebook|probook|chromebook|pavilion laptop|inspiron|latitude)\b/],
+ ['Televíziók','electronics',/\b(?:tv|smart tv|televizio\w*|oled|qled|neo qled)\b/],
+ ['Monitorok','electronics',/\b(?:monitor\w*|odyssey g[5-9]|ultragear)\b/],
+ ['Játékkonzolok','electronics',/\b(?:playstation|ps[345]|xbox|nintendo switch|steam deck|jatekkonzol\w*)\b/],
+ ['Hangszórók','electronics',/\b(?:hangszoro\w*|jbl (?:flip|charge|boombox|partybox)|bluetooth speaker)\b/],
+ ['Nyomtatók','electronics',/\b(?:nyomtato\w*|printer\w*|laserjet|deskjet|ecotank|pixma)\b/],
+ ['Billentyűzetek','electronics',/\b(?:billentyuzet\w*|keyboard\w*)\b/],
+ ['Fényképezőgépek','electronics',/\b(?:fenykepezogep\w*|digitalis kamera|canon eos|nikon z\s*\d|sony alpha|fujifilm x)\b/],
+ ['Videokártyák','electronics',/\b(?:videokartya\w*|grafikus kartya|geforce|rtx\s*\d{4}|radeon|rx\s*\d{4})\b/],
+ ['Számítógépek','electronics',/\b(?:asztali pc|szamitogep\w*|desktop pc|gaming pc|mac mini|imac)\b/],
+ ['Porszívók','home',/\b(?:porszivo\w*|robotporszivo\w*|roborock|roomba|dyson v\d+)\b/],
+ ['Kávéfőző','kitchen',/\b(?:kavefozo\w*|kavegep\w*|nespresso|dolce gusto|espressogep)\b/],
+ ['Airfryerek','kitchen',/\b(?:air\s?fryer\w*|forrolevegos suto)\b/],
+ ['Mosó-szárítógépek','large',/\b(?:moso szaritogep\w*|mososzaritogep\w*)\b/],
+ ['Mosogatógépek','large',/\bmosogatogep\w*/],
+ ['Mosógépek','large',/\bmosogep\w*/],
+ ['Szárítógépek','large',/\bszaritogep\w*/],
+ ['Hűtők','large',/\b(?:hutogep\w*|hutoszekreny\w*|kombinalt huto\w*|huto)\b/],
+ ['Fagyasztók','large',/\bfagyaszto\w*/],
+ ['Vízforralók','kitchen',/\bvizforralo\w*/],
+ ['Kenyérpirító','kitchen',/\bkenyerpirito\w*/],
+ ['Turmixgép/smoothie','kitchen',/\b(?:turmixgep\w*|smoothie|blender)\b/],
+ ['Munkavédelmi cipők','shoes',/\b(?:munkavedelmi|munkacipo|vedocipo|safety shoe)\b/],
+ ['Cipők','shoes',/\b(?:\w*cipo\w*|sneaker\w*|bakancs\w*|papucs\w*|szandal\w*|nike (?:air|max|dunk|pegasus|jordan)|adidas (?:samba|gazelle|ultraboost)|air jordan)\b/],
+ ['Szerszámok','tools',/\b(?:csavarozogep\w*|furogep\w*|akkus furo|sarokcsiszolo\w*|utvefuro\w*|csavarbehajto\w*|szerszam\w*|lancfuresz\w*)\b/],
+ ['Fűnyírók','garden',/\bfunyiro\w*/],
+ ['Kerékpárok','sport',/\b(?:kerekpar\w*|bicikli\w*|e bike)\b/],
+ ['Futópad','sport',/\bfutopad\w*/],
+ ['Játékok','kids',/\b(?:lego|jatek\w*|babajatek\w*)\b/]
+];
+function standardCategory(value){const key=normalize(value);return standardCategoryRules.find(([label])=>normalize(label)===key)||standardCategoryRules.find(([,id,rx])=>rx.test(key));}
 function mainCategory(type){
   const key=normalize(type),exact=categoryExact.get(key);
   if(Object.hasOwn(categoryAssignments,key))return categoryAssignments[key];
   if(exact)return exact;
-  if(isPhoneType(type))return 'electronics';
   const named=categoryGroups.find(g=>normalize(g.label)===key);if(named)return named.id;
+  if(/szamitogep(?:es)? szek|gamer szek|hajszarito|hajformazo/.test(key))return 'home';
+  const standard=standardCategory(type);if(standard)return standard[1];
+  if(isPhoneType(type))return 'electronics';
   if(/\b(?:tv|oled|qled|vr)\b|televizio|monitor|hangprojektor|playstation|xbox|nintendo/.test(key))return 'electronics';
   if(/szamitogep(?:es)? szek|gamer szek|hajszarito|hajformazo/.test(key))return 'home';
   return categoryRules.find(([id,rule])=>rule.test(key))?.[0]||'other';
