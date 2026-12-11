@@ -6,8 +6,8 @@ import {imageSize} from "npm:image-size@2.0.2";
 const base=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const dbHeaders={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
 const bot="Leltar25ImageBot";
-const pageDomains="konyhagepmarkabolt.hu 11teamsports.hu allegro.hu arukereso.hu vevor.com grx.hu hldirect.co interlook.eu joom.com kaldiker.hu mawaa.de mirevaldo.com ortorex.hu berlingerhaus.com skstore.eu sportano.hu thesolesupplier.co.uk top4running.hu top4sport.hu vivax.com vivosun.com vovtrade.com warsawsneakerstore.com alarmkucko.hu alza.hu amazon.co.uk amazon.com amazon.com.be amazon.de amazon.ie amazon.it amazon.sg bauknecht.de bauknecht.ch beko.com conrad.hu deschouwwitgoed.nl desertcart.hu emag.hu euronics.de exclusivepen.eu footshop.hu fruugo.hu hevesimuszaki.hu maxx-world.de mediamarkt.at mediamarkt.de mediamarkt.hu medimax.de nextdirect.com otto.de profiprotekt.hu se.com sportinn.com.tr thestreets.hu vinted.hu xupe.hu moebelplus.de bosch-home.com siemens-home.bsh-group.com geizhals.de bosch-home.at bosch-home.pl bosch-home.ro bosch-home.bg geizhals.at idealo.de diomi.hu butoraid.hu diablochairs.com biano.hu lampak.hu electrolux.hu electrolux.de electrolux.co.uk euronics.hu siemens-home.bsh-group.com nike.com adidas.com".split(" ");
-const imageHosts="48y9ftle.cdn.imgeng.in asset.conrad.com assets.mmsrg.com atmultibrand.vtexassets.com bakistore.hu bancros-products-images.s3.eu-north-1.amazonaws.com bauknechtde.vtexassets.com bucket-berlinger.appforge.hu cdn.electronicpartner.io cdn.expert.de cdn.shopify.com cdn.sneakshero.com cdn.xupe.hu digitalassets-cdn.thron.com download.se.com files.refurbed.com grailify.com greatcallathletics.com gzhls.at image.goat.com image.next.vivosun.com imagedelivery.net images2.wagcdn.com img.moebelplus.de karnam.store kobra.odkarla.cz m.media-amazon.com media.s-bol.com media3.bsh-group.com protekt.cdn.shoprenter.hu res.cloudinary.com samus.ro sonoff.tech static.ftshp.digital static.nike.com static.shiekh.com statics.whentocop.fr web-res.midea.com www.alarmkucko.hu www.bbbranded.com www.buzzsneakers.hu www.bzronline.com www.eurotech.ee www.executivepensdirect.com www.jdsports.hu www.nike.qa www.parrotuncle.co.uk www.shoppingfever.de www.snipesusa.com www.sportvision.bg www.usatobusiness.it i.otto.de images.otto.de img.alza.cz img.alza.hu media3.bosch-home.com media3.siemens-home.bsh-group.com sitefleet.banhidaycdn.hu electrolux-ui-kit.imgix.net electrolux-medialibrary.imgix.net www.electrolux.hu media.electrolux.com resource.electrolux.com".split(" ");
+const pageDomains="electrolux.cz electrolux.sk electrolux.pl electrolux.ro tagdip.pl hintaseuranta.fi haku.tuotetieto.fi konyhagepmarkabolt.hu 11teamsports.hu allegro.hu arukereso.hu vevor.com grx.hu hldirect.co interlook.eu joom.com kaldiker.hu mawaa.de mirevaldo.com ortorex.hu berlingerhaus.com skstore.eu sportano.hu thesolesupplier.co.uk top4running.hu top4sport.hu vivax.com vivosun.com vovtrade.com warsawsneakerstore.com alarmkucko.hu alza.hu amazon.co.uk amazon.com amazon.com.be amazon.de amazon.ie amazon.it amazon.sg bauknecht.de bauknecht.ch beko.com conrad.hu deschouwwitgoed.nl desertcart.hu emag.hu euronics.de exclusivepen.eu footshop.hu fruugo.hu hevesimuszaki.hu maxx-world.de mediamarkt.at mediamarkt.de mediamarkt.hu medimax.de nextdirect.com otto.de profiprotekt.hu se.com sportinn.com.tr thestreets.hu vinted.hu xupe.hu moebelplus.de bosch-home.com siemens-home.bsh-group.com geizhals.de bosch-home.at bosch-home.pl bosch-home.ro bosch-home.bg geizhals.at idealo.de diomi.hu butoraid.hu diablochairs.com biano.hu lampak.hu electrolux.hu electrolux.de electrolux.co.uk euronics.hu siemens-home.bsh-group.com nike.com adidas.com".split(" ");
+const imageHosts="images.morele.net images.hintaseuranta.fi 48y9ftle.cdn.imgeng.in asset.conrad.com assets.mmsrg.com atmultibrand.vtexassets.com bakistore.hu bancros-products-images.s3.eu-north-1.amazonaws.com bauknechtde.vtexassets.com bucket-berlinger.appforge.hu cdn.electronicpartner.io cdn.expert.de cdn.shopify.com cdn.sneakshero.com cdn.xupe.hu digitalassets-cdn.thron.com download.se.com files.refurbed.com grailify.com greatcallathletics.com gzhls.at image.goat.com image.next.vivosun.com imagedelivery.net images2.wagcdn.com img.moebelplus.de karnam.store kobra.odkarla.cz m.media-amazon.com media.s-bol.com media3.bsh-group.com protekt.cdn.shoprenter.hu res.cloudinary.com samus.ro sonoff.tech static.ftshp.digital static.nike.com static.shiekh.com statics.whentocop.fr web-res.midea.com www.alarmkucko.hu www.bbbranded.com www.buzzsneakers.hu www.bzronline.com www.eurotech.ee www.executivepensdirect.com www.jdsports.hu www.nike.qa www.parrotuncle.co.uk www.shoppingfever.de www.snipesusa.com www.sportvision.bg www.usatobusiness.it i.otto.de images.otto.de img.alza.cz img.alza.hu media3.bosch-home.com media3.siemens-home.bsh-group.com sitefleet.banhidaycdn.hu electrolux-ui-kit.imgix.net electrolux-medialibrary.imgix.net www.electrolux.hu media.electrolux.com resource.electrolux.com".split(" ");
 // Only project-admin configured hostnames extend the network allowlist, never arbitrary search results.
 const extraHosts=(name:string)=>(Deno.env.get(name)||"").toLowerCase().split(/[\s,]+/).filter(h=>/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)&&!/\.(?:local|internal|localhost|test|invalid)$/.test(h));
 pageDomains.push(...extraHosts("LELTAR25_SEARCH_PAGE_HOSTS"));
@@ -48,6 +48,10 @@ async function get(raw:string,kind:"page"|"image",relative?:string,trace?:string
 }
 const norm=(s:unknown)=>String(s??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 // Extract a distinctive model code without discarding explicitly named colour variants.
+function ean13(value:unknown){
+ const s=String(value??"").trim();
+ return /^\d{13}$/.test(s)&&!/^(\d)\1+$/.test(s)&&[...s].reduce((n,c,i)=>n+Number(c)*(i%2?3:1),0)%10===0?s:"";
+}
 function modelCode(raw:string){
  const parts=raw.trim().split(/\s+/),brand=parts[0]||"";
  if(parts.length<2||!/^[a-z][a-z0-9-]{2,30}$/i.test(brand))return null;
@@ -60,7 +64,15 @@ function identity(p:any){
  const title=String(p.title||"").trim(), model=String(p.model||"").split(",")[0].trim();
  // A shoe article number is more discriminating than a product-family name.
  const sku=/^[A-Z0-9]{3,12}[-/ ][A-Z0-9]{2,6}$/i.test(title)&&/\d/.test(title)&&/[a-z]/i.test(title);
- const raw=sku?title:model||title;
+ let raw=sku?title:model||title;
+ // Preserve the full code while removing a separately advertised series number.
+ const input=raw.replace(/[®™,:;()]/g," ").replace(/[‐‑–—]/g,"-").replace(/\s+/g," ").trim();
+ const known=input.match(/\b(electrolux|bosch|siemens|samsung|philips|lg|whirlpool|beko|aeg|xiaomi|sony|dyson|tefal|rowenta|runstar|bauknecht|hisense|lenovo|makita|foting|vov)\b/i);
+ if(known){
+   const ordered=known[0]+" "+input.replace(known[0],"").trim();
+   const info=modelCode(ordered);
+   if(info)raw=ordered.replace(/\b(?:ultimate|series|serie|sorozat)\s+\d{1,4}\b/gi," ").replace(/\s+/g," ").trim();
+ }
  const id=norm(raw);
  const namedModel=/^[a-z][a-z0-9]{2,}\s+[a-z]{1,12}-[a-z]{2,20}\b/i.test(raw);
  return id.length>=5&&(/[0-9]/.test(id)||namedModel)&&/[a-z]/i.test(raw)&&!/^(?:\d+\s*(?:in|az|db|cm|mm|w|l|liter|x)\b)/i.test(raw)?{raw,id}:null;
@@ -89,7 +101,10 @@ function searchTerms(raw:string){
  const code=parts.length<=5&&parts.slice(1).some(t=>/\d/.test(t))?parts.slice(1).join(" "):parts.find((t,i)=>i>0&&/^[a-z0-9][a-z0-9/-]{3,30}$/i.test(t)&&/[a-z]/i.test(t)&&/\d/.test(t));
  const core=code?parts[0]+" "+code:tokens.slice(0,4).join(" ");
  const firstCode=leadingModel(raw);
- const seen=new Set<string>();return [firstCode,extracted?extracted.brand+" "+extracted.code:raw,raw,compact,core,extracted?.code||code||""].map(t=>t.trim()).filter(t=>{const k=t.toLowerCase();if(t.length<5||seen.has(k))return false;seen.add(k);return true;});
+ const translations:Record<string,string[]>={porszivo:["vacuum cleaner","Staubsauger","odkurzacz"],takaritogep:["wet dry vacuum","Nass Trockensauger","odkurzacz"],kenyerpirito:["toaster","Toaster","toster"],szemelymerleg:["smart scale","Personenwaage","waga"],mosogep:["washing machine","Waschmaschine","pralka"],tukor:["mirror","Spiegel","lustro"]};
+ const category=tokens.find(x=>translations[x]),key=extracted?.code||firstCode;
+ const localized=key&&category?translations[category].map(t=>key+" "+t):[];
+ const seen=new Set<string>();return [firstCode,extracted?extracted.brand+" "+extracted.code:raw,extracted?.code||code||"",...localized,raw,compact,core].map(t=>t.trim()).filter(t=>{const k=t.toLowerCase();if(t.length<5||seen.has(k))return false;seen.add(k);return true;});
 }
 function productMatch(id:string,raw:string,values:unknown[],brandFields:unknown[]=[]){
  if(namedParts(raw))return namedVariantMatch(raw,values);
@@ -119,8 +134,9 @@ function products(v:any,depth=0):any[]{if(!v||typeof v!=="object"||depth>12)retu
 function photoCandidate(raw:string,relative:string){
  const u=allowed(raw,"image",relative);if(!u)return null;
  let path=u.pathname;try{path=decodeURIComponent(path)}catch{}
+ if(u.hostname==="tagdip.pl"&&path.startsWith("/og/"))return null;
  const name=path.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
- if(/(?:^|[^a-z0-9])(?:logo|placeholder|no[-_]?image|sprite|favicon|banner|payment|loading|transparent|energy[-_]?label|energielabel|energielabels|datenblatt|data[-_ ]?sheet|specification|specs|manual|instruction[s]?|bedienungsanleitung|anleitung|technische[-_ ]?daten|produktdatenblatt|produktinformation|termekadatlap|adatlap|utmutato|meretrajz|masszeichnung|diagram|technical[-_ ]?drawing|certificate|zertifikat|infographic|infografik|dimensions)(?:[^a-z0-9]|$)/i.test(name))return null;
+ if(/(?:^|[^a-z0-9])(?:logo|fallback|placeholder|no[-_]?image|sprite|favicon|banner|payment|loading|transparent|energy[-_]?label|energielabel|energielabels|datenblatt|data[-_ ]?sheet|specification|specs|manual|instruction[s]?|bedienungsanleitung|anleitung|technische[-_ ]?daten|produktdatenblatt|produktinformation|termekadatlap|adatlap|utmutato|meretrajz|masszeichnung|diagram|technical[-_ ]?drawing|certificate|zertifikat|infographic|infografik|dimensions)(?:[^a-z0-9]|$)/i.test(name))return null;
  return u;
 }
 async function validImage(raw:string,relative:string){
@@ -130,7 +146,13 @@ async function validImage(raw:string,relative:string){
 }
 async function fromPage(url:string,id:string,trace:string[]=[],raw=""){const r=await get(url,"page",undefined,trace);if(!r?.bytes||!r.type.includes("html")){trace.push("page unavailable: "+(allowed(url,"page")?.hostname||"unsupported")+(r?" HTTP "+r.status:""));return null;}const $=cheerio.load(new TextDecoder().decode(r.bytes));
  const candidates:string[]=[];
- $("script[type='application/ld+json']").each((_i,el)=>{try{for(const p of products(JSON.parse($(el).text()))){if(productMatch(id,raw,[p.name,p.mpn,p.sku,p.model,p.productID,String(p.brand?.name||p.brand||'')+' '+String(p.name||'')],[p.brand?.name||p.brand,p.manufacturer?.name]))candidates.push(...images(p.image));}}catch{}});
+ const gtins=new Set<string>();
+ $("script[type='application/ld+json']").each((_i,el)=>{try{for(const p of products(JSON.parse($(el).text()))){if(productMatch(id,raw,[p.name,p.mpn,p.sku,p.model,p.productID,String(p.brand?.name||p.brand||'')+' '+String(p.name||'')],[p.brand?.name||p.brand,p.manufacturer?.name])){
+   const ean=ean13(p.gtin13||p.gtin);
+   if(ean)gtins.add(ean);
+   candidates.push(...images(p.image));
+ }}}catch{}});
+ if(gtins.size===1)trace.push("matched EAN: "+[...gtins][0]);
  const title=$("meta[property='og:title']").attr("content")||$("title").text();
  const heading=$("h1").first().text(),ogType=$("meta[property='og:type']").attr("content")||"";
  const canonical=$("link[rel='canonical']").attr("href")||r.url.href;
@@ -138,7 +160,7 @@ async function fromPage(url:string,id:string,trace:string[]=[],raw=""){const r=a
  const hasProduct=$("[itemtype*='schema.org/Product']").length>0||ogType.toLowerCase().includes("product")||$("meta[property='product:price:amount']").length>0;
  // Never accept a generic search-results page or a category banner.
  const brandFields=[$("meta[property='og:site_name']").attr("content"),$("meta[property='product:brand']").attr("content"),$("[itemprop='brand']").first().text(),r.url.hostname.split(".").join(" ")];
- const primaryMatch=productMatch(id,raw,[title,heading],brandFields);
+ const primaryMatch=productMatch(id,raw,[title,heading,$("title").text()],brandFields);
  const pagePath=new URL(r.url.href).pathname.toLowerCase();
  const listing=/(?:^|\/)(?:search|suche|kereses|categorysearch\.php|collections)(?:\/|$)/.test(pagePath);
 
@@ -162,7 +184,7 @@ async function fromPage(url:string,id:string,trace:string[]=[],raw=""){const r=a
  trace.push("candidate image hosts: "+ranked.map(c=>{try{return new URL(c.v,r.url.href).hostname}catch{return "invalid"}}).join(", "));
  const good=await Promise.all(ranked.map(async c=>({...c,image:await validImage(c.v,r.url.href)})));
  const best=good.filter(c=>c.image).sort((a,b)=>Number(b.match)-Number(a.match)||Math.min(1200,Math.min(b.image!.width,b.image!.height))-Math.min(1200,Math.min(a.image!.width,a.image!.height))||a.i-b.i)[0];
- if(best?.image)return {image_url:best.image.url,image_source:r.url.href,image_confidence:"exact",image_method:"smart-engine",image_width:best.image.width,image_height:best.image.height,image_score:best.match?98:90};
+ if(best?.image)return {...(gtins.size===1?{image_ean:[...gtins][0]}:{}),image_url:best.image.url,image_source:r.url.href,image_confidence:"exact",image_method:"smart-engine",image_width:best.image.width,image_height:best.image.height,image_score:best.match?98:90};
  return null;
 }
 function slugPages(raw:string){
@@ -177,6 +199,10 @@ function manufacturerPages(raw:string){
  if(/^e\d+t\d/i.test(codeInfo.code)){
    return ["https://www.konyhagepmarkabolt.hu/vasarlas/electrolux/kisgepek/kenyerpiritok/electrolux-"+code,
      origin+"/kitchen/small-kitchen-appliances/toasters/toaster/"+code+"/"];
+ }
+ if(/^ew8\d/i.test(codeInfo.code)){
+   const path="/vacuums-home-comfort/vacuum-cleaners/wet--dry-cordless-cleaner/wet--dry-cordless-cleaner/"+code+"/";
+   return ["hu","cz","sk","pl","ro"].map(cc=>"https://www.electrolux."+cc+path);
  }
  const paths=/^(ep|es|ew|ef|pq|pd|pi|eu)/i.test(codeInfo.code)?[
  "/vacuums-home-comfort/vacuum-cleaners/stick-vacuum-cleaners/cordless-sticks/",
@@ -225,11 +251,44 @@ function searchPlans(raw:string,links:string[],attempt=0,previous:string[]=[]){
  const selected=usable.length?usable.slice(0,6):out.slice(0,2);
  return {term,urls:selected,skipped:out.filter(u=>!selected.includes(u)&&unavailable.has(new URL(u).hostname)).map(u=>new URL(u).hostname)};
 }
-async function searchPages(raw:string,id:string,links:string[],trace:string[],attempt=0,previous:string[]=[]){
- const plan=searchPlans(raw,links,attempt,previous);if(plan.skipped.length)trace.push("deferred unavailable sources: "+[...new Set(plan.skipped)].join(", "));trace.push("search strategy "+(attempt+1)+": "+plan.term.slice(0,100));
- const found=new Set<string>();const pages=await Promise.all(plan.urls.map(async url=>({url,r:await get(url,"page",undefined,trace)})));
+// Discover public GET search forms. Never submit hidden fields or follow off-site form actions.
+const formCache=new Map<string,{until:number,template:string}>();
+async function searchForm(origin:string,term:string){
+ const cached=formCache.get(origin);
+ if(cached&&cached.until>Date.now())return cached.template.replace("LELTARQUERY",encodeURIComponent(term));
+ const r=await get(origin+"/","page");
+ if(!r?.bytes||!r.type.includes("html")||r.url.origin!==origin)return "";
+ const $=cheerio.load(new TextDecoder().decode(r.bytes));
+ let template="";
+ $("form").each((_i,el)=>{
+   const form=$(el);
+   if(template||(form.attr("method")||"get").toLowerCase()!=="get")return;
+   const field=form.find('input[type="search"],input[name="q"],input[name="search"],input[name="kereses"]').first();
+   const key=field.attr("name")||"";
+   const dest=allowed(form.attr("action")||"/","page",r.url.href);
+   if(!dest||dest.origin!==origin||!/^[a-z0-9_-]{1,32}$/i.test(key)||!/^\/(?:[a-z]{2}\/)?(?:search|szukaj|haku|kereses|keres|suche|vyhledavani|s)?\/?$/i.test(dest.pathname))return;
+   dest.search="";dest.searchParams.set(key,"LELTARQUERY");template=dest.href;
+ });
+ formCache.set(origin,{until:Date.now()+3600000,template});
+ return template.replace("LELTARQUERY",encodeURIComponent(term));
+}
+async function searchPages(raw:string,id:string,links:string[],trace:string[],attempt=0,previous:string[]=[],barcode=""){
+ const plan=searchPlans(barcode&&attempt%2===0?barcode:raw,links,attempt,previous);if(plan.skipped.length)trace.push("deferred unavailable sources: "+[...new Set(plan.skipped)].join(", "));trace.push("search strategy "+(attempt+1)+": "+plan.term.slice(0,100));
+ const roots=["https://hintaseuranta.fi","https://tagdip.pl","https://www.konyhagepmarkabolt.hu","https://haku.tuotetieto.fi"];
+ const extra=await Promise.all([0,1].map(n=>searchForm(roots[(attempt+n)%roots.length],barcode&&attempt%2===0?barcode:modelCode(raw)?.code||plan.term).catch(()=>"")));
+ const categories:string[]=[];
+ const code=modelCode(raw);
+ if(code&&norm(code.brand)==="electrolux"&&/^(ew8\d|ep\d|pq\d|pd\d)/i.test(code.code)){
+   categories.push("https://hintaseuranta.fi/valmistajat/electrolux","https://www.konyhagepmarkabolt.hu/vasarlas/electrolux/kiskeszulek/porszivok");
+ }
+ if(code&&norm(code.brand)==="electrolux"&&/^e\dt\d/i.test(code.code))categories.push("https://www.konyhagepmarkabolt.hu/vasarlas/electrolux/kisgepek/kenyerpiritok");
+ if(code&&/^(bosch|siemens|samsung|philips|whirlpool|beko|aeg|xiaomi|sony|dyson|tefal|rowenta|hisense|lenovo|makita)$/i.test(code.brand))categories.push("https://hintaseuranta.fi/valmistajat/"+code.brand.toLowerCase());
+ const urls=[...new Set([...categories,...extra.filter(Boolean),...plan.urls])].slice(0,6);
+ if(extra.some(Boolean))trace.push("catalog search: "+extra.filter(Boolean).map(u=>new URL(u).hostname).join(", "));
+ const found=new Set<string>();const pages=await Promise.all(urls.map(async url=>({url,r:await get(url,"page",undefined,trace)})));
  for(const {url,r} of pages){if(!r?.bytes||!r.type.includes("html")){trace.push("search unavailable: "+new URL(url).hostname+(r?" HTTP "+r.status:""));continue;}
- const $=cheerio.load(new TextDecoder().decode(r.bytes));$("a[href]").each((_i,a)=>{const href=$(a).attr("href")||"",u=allowed(href,"page",r.url.href);if(!u||u.href===r.url.href)return;let slug="";try{slug=decodeURIComponent(u.pathname)}catch{return;}if(/(?:^|\/)(?:search|suche|kereses|categorysearch\.php)(?:\/|$)/i.test(slug))return;
+ const $=cheerio.load(new TextDecoder().decode(r.bytes));if(categories.includes(url))trace.push("category links: "+r.url.hostname+" "+$("a[href]").length);
+ $("a[href]").each((_i,a)=>{const href=$(a).attr("href")||"",u=allowed(href,"page",r.url.href);if(!u||u.href===r.url.href)return;let slug="";try{slug=decodeURIComponent(u.pathname)}catch{return;}if(/(?:^|\/)(?:search|suche|kereses|categorysearch\.php)(?:\/|$)/i.test(slug))return;
  if(productMatch(id,raw,[$(a).text(),$(a).attr("title"),$(a).find("img").attr("alt"),slug],[u.hostname.split(".").join(" ")]))found.add(u.href);});}
  trace.push("search product candidates: "+found.size);return [...found].slice(0,4);
 }
@@ -308,7 +367,9 @@ function learnedLinks(p:any,all:any[]){
 }
 async function health(p:any){const u=allowed(p.image_url,"image");if(!u)return "unverified";try{if(!await permitted(u,"image"))return "unverified";const r=await request(u,"image",5000000);if(r?.status===404||r?.status===410)return "broken";if(!r?.bytes||!/^image\//i.test(r.type))return "unverified";const d=imageSize(r.bytes);return d.width&&d.height?"healthy":"unverified";}catch{return "unverified";}}
 async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=0,previous:string[]=[]){const p=row.product,id=identity(p);if(!id)return null;const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
- if(!skipReuse)for(const other of same){const o=other.product;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){const exactLink=Array.isArray(p.links)&&p.links.includes(o.image_source);if(o.image_confidence!=="exact"&&!exactLink)continue;const verified=await validImage(image.href,source.href);if(verified)return {image_url:verified.url,image_source:source.href,image_confidence:"exact",image_method:"catalog-reuse",image_width:verified.width,image_height:verified.height,image_score:98};}}}
+ if(!skipReuse)for(const other of same){const o=other.product;
+ const required=ean13(p.ean||p.gtin13||p.barcode);
+ if(required&&required!==ean13(o.image_ean||o.ean||o.gtin13))continue;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){const exactLink=Array.isArray(p.links)&&p.links.includes(o.image_source);if(o.image_confidence!=="exact"&&!exactLink)continue;const verified=await validImage(image.href,source.href);if(verified)return {image_url:verified.url,image_source:source.href,image_confidence:"exact",image_method:"catalog-reuse",image_width:verified.width,image_height:verified.height,image_score:98};}}}
  const links=[...(Array.isArray(p.links)?p.links:[]),p.lookup_url,...same.flatMap(x=>Array.isArray(x.product.links)?x.product.links:[])].filter(x=>typeof x==="string");
  const codeInfo=modelCode(id.raw);if(codeInfo)trace.push("model code: "+codeInfo.brand+" "+codeInfo.code);
  const blocked=attempt%3!==0?unavailableHosts(previous):new Set<string>();
@@ -329,24 +390,35 @@ async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=
    if(inferred.length===2)break;
  }
  if(inferred.length)trace.push("related model paths: "+inferred.length);
- const automatic=[...manufacturerPages(id.raw),...inferred,...slugPages(id.raw)].filter(u=>!blocked.has(new URL(u).hostname));
+ const verifiedSources:Record<string,string[]>={
+   electroluxew82u2db:["https://tagdip.pl/p/127511/odkurzacz-pionowy-electrolux-aqua-800-ew82u2db","https://haku.tuotetieto.fi/1809327","https://hintaseuranta.fi/imurit/electrolux-800-sarja-3-in-1-wet-dry-ew82u2db-varsi-imuri/14878287"]
+ };
+ const modelKey=codeInfo?norm(codeInfo.brand+codeInfo.code):"";
+ const automatic=[...(verifiedSources[modelKey]||[]),...manufacturerPages(id.raw),...inferred,...slugPages(id.raw)].filter(u=>!blocked.has(new URL(u).hostname));
  const direct=[...new Set([...links,...automatic])].slice(0,6);
- const exact=await Promise.all(direct.map(u=>fromPage(u,id.id,trace,id.raw)));
+ const directHits=await Promise.all(direct.map(u=>fromPage(u,id.id,trace,id.raw)));
+ const barcodes=[...new Set(trace.filter(t=>t.startsWith("matched EAN: ")).map(t=>ean13(t.slice(13))).filter(Boolean))];
+ const expected=ean13(p.ean||p.gtin13||p.barcode);
+ if(barcodes.length>1&&!expected){trace.push("conflicting EANs: manual review");return null;}
+ if(expected&&barcodes.length&&!barcodes.includes(expected)){trace.push("EAN mismatch: manual review");return null;}
+ const exact=directHits.filter(h=>!expected||!h||h.image_ean===expected);
  const bestExact=exact.filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0)||Math.min(1600,Math.min(b!.image_width,b!.image_height))-Math.min(1600,Math.min(a!.image_width,a!.image_height)))[0];if(bestExact)return bestExact;
  const learned=learnedLinks(p,all);if(learned.length)trace.push("learned sources: "+learned.length);
- const alternatives=(await searchPages(id.raw,id.id,[...links,...learned],trace,attempt,previous)).filter(u=>!direct.includes(u));
- const hits=await Promise.all(alternatives.slice(0,3).map(u=>fromPage(u,id.id,trace,id.raw)));
+ const discovered=expected||barcodes[0]||"";
+ const alternatives=(await searchPages(id.raw,id.id,[...links,...learned],trace,attempt,previous,discovered)).filter(u=>!direct.includes(u));
+ const accept=(h:any)=>!h||(!discovered||h.image_ean===discovered);
+ const hits=(await Promise.all(alternatives.slice(0,3).map(u=>fromPage(u,id.id,trace,id.raw)))).filter(accept);
  const usable=hits.filter(x=>x!==null);if(usable.length>1)trace.push("independently matched pages: "+usable.length);
  if(usable.length)return usable.sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0)||Math.min(1600,Math.min(b!.image_width,b!.image_height))-Math.min(1600,Math.min(a!.image_width,a!.image_height)))[0];
  if(attempt>0){
  const sitemapUrls=(await sitemapSearch(id.raw,id.id,[...learned,...links,...manufacturerPages(id.raw)],trace,attempt)).filter(u=>!direct.includes(u)&&!alternatives.includes(u));
  const matches=await Promise.all(sitemapUrls.map(u=>fromPage(u,id.id,trace,id.raw)));
- const best=matches.filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0))[0];
+ const best=matches.filter(accept).filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0))[0];
  if(best)return {...best,image_method:"sitemap-search"};
  }
  const webUrls=(await webSearch(id.raw,id.id,trace)).filter(u=>!direct.includes(u)&&!alternatives.includes(u));
  const webHits=await Promise.all(webUrls.slice(0,3).map(u=>fromPage(u,id.id,trace,id.raw)));
- const best=webHits.filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0))[0];
+ const best=webHits.filter(accept).filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0))[0];
  return best?{...best,image_method:"web-search"}:null;
 }
 // Store verified product photos in the existing public inventory photo bucket.
@@ -366,7 +438,7 @@ async function mirrorPhoto(raw:string,source:string){
 }
 async function save(row:any,result:any){const q=new URLSearchParams({id:"eq."+row.id,archived:"eq.false",sheet_present:"eq.true",updated_at:"eq."+row.updated_at});if(row.product.image_url)q.set("product->>image_url","eq."+row.product.image_url);else q.set("or","(product->>image_url.is.null,product->>image_url.eq.)");
  const r=await fetch(base+"/rest/v1/leltar25_products?"+q,{method:"PATCH",headers:{...dbHeaders,Prefer:"return=representation"},body:JSON.stringify({product:{...row.product,...result},updated_at:new Date().toISOString()})});if(!r.ok)throw Error("Save "+r.status);return (await r.json()).length===1;}
-async function fingerprint(p:any){const input=JSON.stringify([p.title||"",p.model||"",p.cat||"",p.links||[],p.lookup_url||"",p.image_url||"",p.image_confidence||""]);const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input)));return Array.from(hash,x=>x.toString(16).padStart(2,"0")).join("");}
+async function fingerprint(p:any){const input=JSON.stringify([p.title||"",p.model||"",p.cat||"",p.links||[],p.lookup_url||"",...(p.ean||p.gtin13||p.barcode?[p.ean||p.gtin13||p.barcode]:[]),p.image_url||"",p.image_confidence||""]);const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input)));return Array.from(hash,x=>x.toString(16).padStart(2,"0")).join("");}
 async function attempts(){const out:any[]=[];for(let offset=0;;offset+=500){const r=await fetch(base+"/rest/v1/leltar25_image_attempts?select=product_id,fingerprint,attempts,last_attempt,next_attempt,status,trace&order=product_id&limit=500&offset="+offset,{headers:dbHeaders});if(!r.ok)throw Error("Retry queue "+r.status);const batch=await r.json();out.push(...batch);if(batch.length<500)return new Map(out.map(a=>[a.product_id,a]));}}
 async function record(id:string,fp:string,count:number,status:string,trace:string[],mode="health"){const hours=status==="not_found"?(mode==="missing"?(count<=5?1/60:Math.min(168,Math.pow(2,Math.min(count-6,10))*5/60)):Math.min(168,Math.pow(2,Math.min(count-1,8)))):status==="error"?(mode==="missing"&&count<=5?1/60:1):(status==="healthy"||status==="saved")?168:status==="unverified"?72:status==="broken"?24:0;const now=new Date();const r=await fetch(base+"/rest/v1/leltar25_image_attempts?on_conflict=product_id",{method:"POST",headers:{...dbHeaders,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({product_id:id,fingerprint:fp,attempts:count,last_attempt:now.toISOString(),next_attempt:new Date(hours===1/60?Math.floor(now.getTime()/60000)*60000+60000:now.getTime()+hours*3600000).toISOString(),status,trace:trace.slice(-48)})});if(!r.ok)throw Error("Retry record "+r.status);}
 Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not allowed",{status:405});const token=req.headers.get("x-leltar25-cron")||"";if(token.length!==64)return new Response("Forbidden",{status:403});try{if(await rpc("leltar25_check_import_token",{p_token:token})!==true)return new Response("Forbidden",{status:403});
