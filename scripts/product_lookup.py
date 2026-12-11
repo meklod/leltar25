@@ -68,14 +68,7 @@ def choose(row,results):
     return list(unique.values())[:3]
 
 def search(row,token):
-    code=model_code(row)
-    hint=(row.get("model","") if row.get("cat")!="Cipők" else "shoe sneakers").split(",")[0][:100]
-    params={"engine":"google","q":'"'+code+'" '+hint,"hl":"en","gl":"us","api_key":token}
-    req=urllib.request.Request("https://serpapi.com/search.json?"+urllib.parse.urlencode(params),headers={"User-Agent":"LELTAR25 inventory sync/3.4"})
-    with urllib.request.urlopen(req,timeout=15) as response:
-        result=json.loads(response.read(2*1024*1024))
-    if result.get("error"):raise RuntimeError("Search provider rejected request")
-    return result.get("organic_results",[])
+    raise RuntimeError("Legacy search API disabled: manual photo uploads only")
 
 def descriptive_query(row):
     if row.get("cat")=="Cipők":return row.get("title","")+" sneakers"
@@ -109,12 +102,7 @@ def choose_image(row,results):
     return {"link":link,"image_url":image,"source":link,"confidence":"image_exact" if exact else "image_approximate","status":"matched"}
 
 def search_images(row,token):
-    params={"engine":"google_images","q":descriptive_query(row),"hl":"en","gl":"us","api_key":token}
-    req=urllib.request.Request("https://serpapi.com/search.json?"+urllib.parse.urlencode(params),headers={"User-Agent":"LELTAR25 inventory sync/3.8"})
-    with urllib.request.urlopen(req,timeout=15) as response:
-        result=json.loads(response.read(4*1024*1024))
-    if result.get("error"):raise RuntimeError("Search provider rejected request")
-    return result.get("images_results",[])
+    raise RuntimeError("Legacy search API disabled: manual photo uploads only")
 
 def apply(row,entry):
     if entry.get("confidence")=="image_approximate" or reject_preview(row,entry.get("source") or entry.get("link"),entry.get("image_url")):return
@@ -136,6 +124,10 @@ def apply_generated(row):
 def complete(row):
     return bool(row.get("image_url") and (row.get("links") or row.get("lookup_url") or row.get("image_confidence")=="generated"))
 
+def _legacy_search_token():
+    # Deliberately ignore any previously configured API key.
+    return ""
+
 def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,per_run=PER_RUN,image_search_fn=None):
     old=previous.get("product_lookup",{}).get("cache",{})
     # Preserve cached successful matches for active identities only.
@@ -145,7 +137,7 @@ def enrich_products(items,previous,quota,now,search_fn=search,fetch=lookup_page,
         k=identity(row);entry=cache.get(k,{})
         if entry.get("confidence")=="image_approximate" or reject_preview(row,entry.get("source") or entry.get("link"),entry.get("image_url")):
             cache.pop(k,None)
-    token=os.environ.get("SERPAPI_KEY","").strip()
+    token=_legacy_search_token()
     stamp=now.isoformat(timespec="seconds")
     used=int(quota.get("count",0))
     attempted=0
