@@ -1,104 +1,36 @@
 name: Inventory sync
-run-name: Inventory · ${{ github.event_name }} · ${{ github.ref_name }}
 on:
   workflow_dispatch:
     inputs:
       source:
-        description: Trigger source
+        description: Legacy trigger
         type: choice
         options: [manual, cron-job.org, image-backfill]
         default: manual
   push:
-    branches: [main, stability-20261210]
-    paths:
-      - '.github/workflows/inventory-sync.yml'
-      - 'scripts/sync_inventory.py'
-      - 'scripts/shoe_lookup.py'
-      - 'scripts/image_lookup.py'
-      - 'scripts/product_lookup.py'
-      - 'scripts/backfill_images.py'
-      - 'scripts/test_stability.py'
-      - 'scripts/test_browser_stability.py'
-      - 'index.html'
-      - 'sw.js'
+    branches: [main]
+    paths: ['index.html','owner.html','sw.js','.github/workflows/inventory-sync.yml']
 permissions:
-  contents: write
-concurrency:
-  group: inventory-sync-${{ github.ref_name }}
-  cancel-in-progress: false
+  contents: read
 jobs:
-  sync:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          ref: ${{ github.ref_name }}
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install openpyxl==3.1.5
-      - name: Regression tests
-        if: github.event_name != 'schedule'
-        run: python scripts/test_stability.py
-      - name: Browser regression tests
-        if: github.event_name != 'schedule' && github.ref_name != 'main'
-        run: |
-          python -m pip install playwright==1.51.0
-          if ! command -v google-chrome >/dev/null 2>&1; then python -m playwright install --with-deps chromium; fi
-          python scripts/test_browser_stability.py
-      - name: Import and validate source workbook
-        id: sync
-        run: |
-          if [ "$IMAGE_BACKFILL" = true ]; then
-            python scripts/backfill_images.py
-          else
-            python scripts/sync_inventory.py
-          fi
-        env:
-          IMAGE_BACKFILL: ${{ (github.event_name == 'workflow_dispatch' && inputs.source == 'image-backfill') || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Run one-time image backfill:')) }}
-          SERPAPI_KEY: ${{ secrets.SERPAPI_API || secrets.SERPAPI_KEY }}
-      - name: Record actual run status
-        if: always() && github.ref_name == 'main'
-        env:
-          SYNC_OUTCOME: ${{ steps.sync.outcome }}
-          RUN_EVENT: ${{ github.event_name == 'workflow_dispatch' && inputs.source == 'cron-job.org' && 'schedule' || github.event_name }}
-          RUN_SOURCE: ${{ inputs.source || github.event_name }}
-          RUN_ID: ${{ github.run_id }}
+          node-version: '22'
+      - name: Validate JavaScript
         run: |
           python - <<'PY'
-          import datetime as dt, json, os
-          from pathlib import Path
-          p=Path('sync-status.json')
-          try: previous=json.loads(p.read_text(encoding='utf-8'))
-          except Exception: previous={}
-          ok=os.environ.get('SYNC_OUTCOME')=='success'
-          data=json.loads(Path('catalog-live.json').read_text(encoding='utf-8'))
-          status={
-              'checked_at':dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
-              'outcome':'success' if ok else 'failure',
-              'event':os.environ.get('RUN_EVENT'),
-              'source':os.environ.get('RUN_SOURCE'),
-              'run_id':os.environ.get('RUN_ID'),
-              'last_success_at':data.get('updated_at'),
-              'consecutive_failures':0 if ok else int(previous.get('consecutive_failures',0))+1,
-              'item_count':len(data.get('items',[]))
-          }
-          status['last_scheduled_at']=status['checked_at'] if status['event']=='schedule' else previous.get('last_scheduled_at')
-          status['last_scheduled_outcome']=status['outcome'] if status['event']=='schedule' else previous.get('last_scheduled_outcome')
-          p.write_text(json.dumps(status,ensure_ascii=False)+'\n',encoding='utf-8')
-          print(json.dumps(status,ensure_ascii=False))
+          import re, pathlib, subprocess, tempfile
+          for name in ('index.html','owner.html'):
+              for script in re.finditer(r'<script([^>]*)>(.*?)</script>',pathlib.Path(name).read_text(),re.S):
+                  if 'application/json' in script.group(1): continue
+                  with tempfile.NamedTemporaryFile(suffix='.js',mode='w') as f:
+                      f.write(script.group(2));f.flush()
+                      subprocess.run(['node','--check',f.name],check=True)
+          subprocess.run(['node','--check','sw.js'],check=True)
           PY
-      - name: Publish catalogue and health status
-        if: always() && github.ref_name == 'main'
-        env:
-          SYNC_OUTCOME: ${{ steps.sync.outcome }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -f sync-status.json ]; then git add sync-status.json; fi
-          if [ "$SYNC_OUTCOME" = success ]; then git add catalog-live.json; fi
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Refresh inventory snapshot and status"
-          git pull --rebase origin main
-          git push origin HEAD:main
+      - name: Legacy import disabled
+        run: echo "Supabase is the authoritative catalogue. Google import and SerpAPI backfill disabled to prevent overwrites."

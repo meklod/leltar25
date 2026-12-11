@@ -1,1 +1,3 @@
-# leltar25
+# LELTAR25 v4.0
+
+Supabase is authoritative: Sivatagi12 (Munka). Tables `leltar25_products` and `leltar25_owners` use RLS. Public catalog reads active products only; authorized owners can add, edit and archive/restore. Google workbook and catalog-live.json are retained as migration backups; legacy import is disabled. Owner setup: create the owner's Auth user securely in the Supabase dashboard, then insert that user's UUID into leltar25_owners via the SQL editor. Never grant membership automatically to new signups. No secret/service-role key is stored in this repository. Images can be entered manually; old API enrichment is paused pending a separate protected Supabase-aware worker.
