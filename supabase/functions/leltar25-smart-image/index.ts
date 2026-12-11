@@ -261,6 +261,20 @@ async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=
  const best=webHits.filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0))[0];
  return best?{...best,image_method:"web-search"}:null;
 }
+// Store verified product photos in the existing public inventory photo bucket.
+async function mirrorPhoto(raw:string,source:string){
+ const u=photoCandidate(raw,source);if(!u)return null;
+ const r=await get(u.href,"image");if(!r?.bytes)return null;
+ const mime=r.type.split(";")[0].trim().toLowerCase(),extensions:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+ const ext=extensions[mime];if(!ext)return null;
+ let d;try{d=imageSize(r.bytes)}catch{return null;}
+ const w=d.width||0,h=d.height||0;if(w<250||h<250||Math.max(w,h)/Math.min(w,h)>3.5)return null;
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",r.bytes)),v=>v.toString(16).padStart(2,"0")).join("");
+ const path="smart-engine/"+hash+"."+ext;
+ const put=await fetch(base+"/storage/v1/object/leltar25-photos/"+path,{method:"POST",headers:{...dbHeaders,"Content-Type":mime,"x-upsert":"true","Cache-Control":"max-age=31536000"},body:r.bytes});
+ if(!put.ok){await put.body?.cancel();return null;}await put.body?.cancel();
+ return {image_url:base+"/storage/v1/object/public/leltar25-photos/"+path,image_original_url:r.url.href,image_width:w,image_height:h};
+}
 async function save(row:any,result:any){const q=new URLSearchParams({id:"eq."+row.id,archived:"eq.false",sheet_present:"eq.true",updated_at:"eq."+row.updated_at});if(row.product.image_url)q.set("product->>image_url","eq."+row.product.image_url);else q.set("or","(product->>image_url.is.null,product->>image_url.eq.)");
  const r=await fetch(base+"/rest/v1/leltar25_products?"+q,{method:"PATCH",headers:{...dbHeaders,Prefer:"return=representation"},body:JSON.stringify({product:{...row.product,...result},updated_at:new Date().toISOString()})});if(!r.ok)throw Error("Save "+r.status);return (await r.json()).length===1;}
 async function fingerprint(p:any){const input=JSON.stringify([p.title||"",p.model||"",p.cat||"",p.links||[],p.lookup_url||"",p.image_url||"",p.image_confidence||""]);const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input)));return Array.from(hash,x=>x.toString(16).padStart(2,"0")).join("");}
@@ -268,6 +282,16 @@ async function attempts(){const out:any[]=[];for(let offset=0;;offset+=500){cons
 async function record(id:string,fp:string,count:number,status:string,trace:string[],mode="health"){const hours=status==="not_found"?(mode==="missing"?(count<=5?1/60:Math.min(168,Math.pow(2,Math.min(count-6,10))*5/60)):Math.min(168,Math.pow(2,Math.min(count-1,8)))):status==="error"?(mode==="missing"&&count<=5?1/60:1):status==="healthy"?168:status==="unverified"?72:status==="broken"?24:0;const now=new Date();const r=await fetch(base+"/rest/v1/leltar25_image_attempts?on_conflict=product_id",{method:"POST",headers:{...dbHeaders,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({product_id:id,fingerprint:fp,attempts:count,last_attempt:now.toISOString(),next_attempt:new Date(hours===1/60?Math.floor(now.getTime()/60000)*60000+60000:now.getTime()+hours*3600000).toISOString(),status,trace:trace.slice(-24)})});if(!r.ok)throw Error("Retry record "+r.status);}
 Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not allowed",{status:405});const token=req.headers.get("x-leltar25-cron")||"";if(token.length!==64)return new Response("Forbidden",{status:403});try{if(await rpc("leltar25_check_import_token",{p_token:token})!==true)return new Response("Forbidden",{status:403});
  const body=await req.json().catch(()=>({})),all=await rows();const dry=body.dry_run===true;
+ // Authenticated repair of this one already matched legacy inventory photo; no arbitrary URL fetching.
+ if(body.repair_dbif93===true&&!dry){
+ const row=all.find(x=>x.id==="66405c37-32f6-4469-95a7-327094a18487");
+ if(!row||identity(row.product)?.id!=="bauknechtdbif93lbx")return Response.json({status:"target_missing_or_changed"});
+ const p=row.product;if(String(p.image_url||"").startsWith(base+"/storage/v1/object/public/leltar25-photos/"))return Response.json({status:"already_local",image:p.image_url});
+ const choices=[{url:p.image_url,source:p.image_source},{url:"https://bauknechtde.vtexassets.com/arquivos/ids/166950-800-auto?v=638983617698670000&width=800&height=auto&aspect=true",source:"https://www.bauknecht.de/bauknecht-insel-dunstabzugshaube-dbif-93-lb-x-859991557330/p"}];
+ for(const c of choices){if(typeof c.url!=="string"||typeof c.source!=="string")continue;
+ try{const local=await mirrorPhoto(c.url,c.source);if(!local)continue;const saved=await save(row,{...local,image_source:c.source,image_method:"local-photo-repair"});return Response.json({status:saved?"saved":"changed",image:local.image_url,width:local.image_width,height:local.image_height});}catch{}}
+ return Response.json({status:"image_unavailable"});
+ }
  const missing=all.filter(x=>!String(x.product.image_url||"").trim()&&identity(x.product));
  const upgrades=all.filter(x=>illustrative(x.product)&&identity(x.product));
  const checks=all.filter(x=>x.product.image_url&&!illustrative(x.product)&&allowed(x.product.image_url,"image"));const target=dry&&typeof body.test_id==="string"?all.find(x=>x.id===body.test_id):null;
@@ -282,6 +306,7 @@ Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not al
  if(mode==="health"){status=await health(row.product);trace.push("health: "+status);n=status==="broken"?(previous==="broken"?count+1:1):0;
  if(status==="broken"&&previous==="broken"&&count>=1&&identity(row.product)){result=await find(row,all,true,trace);if(result?.image_url===row.product.image_url||Number(result?.image_score||0)<98)result=null;}}
  else {result=await find(row,all,mode==="upgrade"||(dry&&body.skip_reuse===true),trace,dry?Math.min(5,Math.max(0,Number(body.test_attempt)||0)):count);if(mode==="upgrade"&&Number(result?.image_score||0)<98){trace.push("replacement below strict threshold");result=null;}}
+ if(result&&!dry){try{const local=await mirrorPhoto(result.image_url,result.image_source);if(local){result={...result,...local};trace.push("photo stored in own bucket");}else trace.push("local storage unavailable; keeping verified source");}catch{trace.push("local storage unavailable; keeping verified source");}}
  const saved=!!result&&!dry&&await save(row,result);if(result)status=saved?"saved":"changed";
  if(!dry)await record(row.id,fp,n,status,trace,mode);
  results.push({id:row.id,mode,status,found:!!result,saved,...(dry?{trace,method:result?.image_method,...(result?{image:result.image_url,source:result.image_source,width:result.image_width,height:result.image_height,score:result.image_score}:{})}:{})});
