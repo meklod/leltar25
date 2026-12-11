@@ -434,7 +434,7 @@ if(typeof document!=='undefined'){
    kind.replaceChildren();opt('','Minden kategória');
    for(const g of categoryGroups){
      const children=types.filter(t=>mainCategory(t)===g.id);
-     if(!children.length&&!g.id.startsWith('custom-'))continue;
+     if(!children.length)continue;
      opt(mainCategoryPrefix+g.id,g.label);
      for(const t of children)opt(t,t);
    }
@@ -443,7 +443,7 @@ if(typeof document!=='undefined'){
    if(categorySheet.open)renderCategoryList(true);
  }
  function updateCategoryButton(){
-   const active=categoryGroups.filter(g=>g.id.startsWith('custom-')||categoryTypes.some(t=>mainCategory(t)===g.id)).length;
+   const active=categoryGroups.filter(g=>categoryTypes.some(t=>mainCategory(t)===g.id)).length;
    byId('category-current').textContent=kind.value?categoryLabel(kind.value):active+' fő kategória · Minden termék';
    categoryOpen.setAttribute('aria-pressed',String(!!kind.value));
  }
@@ -462,7 +462,8 @@ if(typeof document!=='undefined'){
    const focused=desktopNav.contains(document.activeElement)?document.activeElement.dataset.navKey:null;
    const scroll=desktopNav.scrollTop;
    desktopNav.replaceChildren();
-   desktopSummary.textContent=categoryGroups.length+' fő kategória · '+data.length+' termék';
+   const visibleGroups=categoryGroups.filter(g=>!g.id.startsWith('custom-')||totals.has(g.id));
+   desktopSummary.textContent=visibleGroups.length+' fő kategória · '+data.length+' termék';
    function choose(value){kind.value=value;render();const h=byId('results-heading');if(h.getBoundingClientRect().top<document.querySelector('.search-area').getBoundingClientRect().bottom)h.scrollIntoView({block:'start',behavior:'instant'})}
    function button(value,label,total,disabled=false){
      const b=node('button','desktop-nav-button');b.type='button';b.dataset.navKey='select:'+value;b.disabled=disabled;
@@ -470,9 +471,9 @@ if(typeof document!=='undefined'){
      b.addEventListener('click',()=>choose(value));return b;
    }
    desktopNav.append(button('','Minden termék',data.length));
-   for(const g of categoryGroups){
+   for(const g of visibleGroups){
      const children=categoryTypes.filter(t=>mainCategory(t)===g.id);
-     const row=node('div','desktop-nav-row'),main=button(mainCategoryPrefix+g.id,g.label,totals.get(g.id)||0,!children.length&&!g.id.startsWith('custom-'));
+     const row=node('div','desktop-nav-row'),main=button(mainCategoryPrefix+g.id,g.label,totals.get(g.id)||0,!children.length);
      row.append(main);
      if(children.length){const expand=node('button','desktop-nav-expand',desktopExpanded.has(g.id)?'⌄':'›');expand.type='button';expand.dataset.navKey='expand:'+g.id;
        expand.setAttribute('aria-label',g.label+' – alkategóriák');expand.setAttribute('aria-expanded',String(desktopExpanded.has(g.id)));
@@ -491,7 +492,7 @@ if(typeof document!=='undefined'){
    for(const r of data){counts.set(r.cat,(counts.get(r.cat)||0)+1);if(r.new)freshCounts.set(r.cat,(freshCounts.get(r.cat)||0)+1)}
    const children=id=>categoryTypes.filter(t=>mainCategory(t)===id);
    const sum=(types,map)=>types.reduce((n,t)=>n+(map.get(t)||0),0);
-   const active=categoryGroups.filter(g=>g.id.startsWith('custom-')||children(g.id).length);
+   const active=categoryGroups.filter(g=>children(g.id).length);
    const parent=active.find(g=>g.id===categoryParent);
    const back=byId('category-back');
    back.hidden=!parent;
