@@ -6,7 +6,7 @@ import {imageSize} from "npm:image-size@2.0.2";
 const base=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const dbHeaders={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
 const bot="Leltar25ImageBot";
-const pageDomains="electrolux.cz electrolux.sk electrolux.pl electrolux.ro tagdip.pl hintaseuranta.fi haku.tuotetieto.fi konyhagepmarkabolt.hu 11teamsports.hu allegro.hu arukereso.hu vevor.com grx.hu hldirect.co interlook.eu joom.com kaldiker.hu mawaa.de mirevaldo.com ortorex.hu berlingerhaus.com skstore.eu sportano.hu thesolesupplier.co.uk top4running.hu top4sport.hu vivax.com vivosun.com vovtrade.com warsawsneakerstore.com alarmkucko.hu alza.hu amazon.co.uk amazon.com amazon.com.be amazon.de amazon.ie amazon.it amazon.sg bauknecht.de bauknecht.ch beko.com conrad.hu deschouwwitgoed.nl desertcart.hu emag.hu euronics.de exclusivepen.eu footshop.hu fruugo.hu hevesimuszaki.hu maxx-world.de mediamarkt.at mediamarkt.de mediamarkt.hu medimax.de nextdirect.com otto.de profiprotekt.hu se.com sportinn.com.tr thestreets.hu vinted.hu xupe.hu moebelplus.de bosch-home.com siemens-home.bsh-group.com geizhals.de bosch-home.at bosch-home.pl bosch-home.ro bosch-home.bg geizhals.at idealo.de diomi.hu butoraid.hu diablochairs.com biano.hu lampak.hu electrolux.hu electrolux.de electrolux.co.uk euronics.hu siemens-home.bsh-group.com nike.com adidas.com".split(" ");
+const pageDomains="cerva.com propom.hu vovelectro.sk runstar.com electrolux.cz electrolux.sk electrolux.pl electrolux.ro tagdip.pl hintaseuranta.fi haku.tuotetieto.fi konyhagepmarkabolt.hu 11teamsports.hu allegro.hu arukereso.hu vevor.com grx.hu hldirect.co interlook.eu joom.com kaldiker.hu mawaa.de mirevaldo.com ortorex.hu berlingerhaus.com skstore.eu sportano.hu thesolesupplier.co.uk top4running.hu top4sport.hu vivax.com vivosun.com vovtrade.com warsawsneakerstore.com alarmkucko.hu alza.hu amazon.co.uk amazon.com amazon.com.be amazon.de amazon.ie amazon.it amazon.sg bauknecht.de bauknecht.ch beko.com conrad.hu deschouwwitgoed.nl desertcart.hu emag.hu euronics.de exclusivepen.eu footshop.hu fruugo.hu hevesimuszaki.hu maxx-world.de mediamarkt.at mediamarkt.de mediamarkt.hu medimax.de nextdirect.com otto.de profiprotekt.hu se.com sportinn.com.tr thestreets.hu vinted.hu xupe.hu moebelplus.de bosch-home.com siemens-home.bsh-group.com geizhals.de bosch-home.at bosch-home.pl bosch-home.ro bosch-home.bg geizhals.at idealo.de diomi.hu butoraid.hu diablochairs.com biano.hu lampak.hu electrolux.hu electrolux.de electrolux.co.uk euronics.hu siemens-home.bsh-group.com nike.com adidas.com".split(" ");
 const imageHosts="images.morele.net images.hintaseuranta.fi 48y9ftle.cdn.imgeng.in asset.conrad.com assets.mmsrg.com atmultibrand.vtexassets.com bakistore.hu bancros-products-images.s3.eu-north-1.amazonaws.com bauknechtde.vtexassets.com bucket-berlinger.appforge.hu cdn.electronicpartner.io cdn.expert.de cdn.shopify.com cdn.sneakshero.com cdn.xupe.hu digitalassets-cdn.thron.com download.se.com files.refurbed.com grailify.com greatcallathletics.com gzhls.at image.goat.com image.next.vivosun.com imagedelivery.net images2.wagcdn.com img.moebelplus.de karnam.store kobra.odkarla.cz m.media-amazon.com media.s-bol.com media3.bsh-group.com protekt.cdn.shoprenter.hu res.cloudinary.com samus.ro sonoff.tech static.ftshp.digital static.nike.com static.shiekh.com statics.whentocop.fr web-res.midea.com www.alarmkucko.hu www.bbbranded.com www.buzzsneakers.hu www.bzronline.com www.eurotech.ee www.executivepensdirect.com www.jdsports.hu www.nike.qa www.parrotuncle.co.uk www.shoppingfever.de www.snipesusa.com www.sportvision.bg www.usatobusiness.it i.otto.de images.otto.de img.alza.cz img.alza.hu media3.bosch-home.com media3.siemens-home.bsh-group.com sitefleet.banhidaycdn.hu electrolux-ui-kit.imgix.net electrolux-medialibrary.imgix.net www.electrolux.hu media.electrolux.com resource.electrolux.com".split(" ");
 // Only project-admin configured hostnames extend the network allowlist, never arbitrary search results.
 const extraHosts=(name:string)=>(Deno.env.get(name)||"").toLowerCase().split(/[\s,]+/).filter(h=>/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)&&!/\.(?:local|internal|localhost|test|invalid)$/.test(h));
@@ -60,11 +60,18 @@ function modelCode(raw:string){
  const candidates=parts.slice(1).map(t=>t.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi,"")).filter(t=>/^[a-z0-9][a-z0-9/-]{5,29}$/i.test(t)&&/[a-z].*[a-z]/i.test(t)&&/\d/.test(t)&&!(/^\d+(?:cm|mm|kg|mah|wh|w|v|hz|gb|tb|liter)$/i.test(t))&&!/^(?:\d+[a-z]{1,3}|[a-z]{1,2}\d{1,2})$/i.test(t));
  const code=candidates[0];return code?{brand,code,colors:[...new Set(colors)]}:null;
 }
+function footwear(raw:string){
+ const m=/^cerva\s+([a-z0-9-]{4,24})\s+mf\s+esd\s+(s[123](?:ps|pl|p)?)\s+(?:src\s+)?(?:sandal|szandál|szandal)$/i.exec(raw);
+ return m?{family:m[1].toLowerCase(),rating:m[2].toLowerCase()}:null;
+}
 function identity(p:any){
  const title=String(p.title||"").trim(), model=String(p.model||"").split(",")[0].trim();
  // A shoe article number is more discriminating than a product-family name.
  const sku=/^[A-Z0-9]{3,12}[-/ ][A-Z0-9]{2,6}$/i.test(title)&&/\d/.test(title)&&/[a-z]/i.test(title);
  let raw=sku?title:model||title;
+ // Retain safety classifications that follow a comma in the model field.
+ const full=String(p.model||title).replace(/[,;]+/g," ").replace(/\s+/g," ").trim();
+ if(footwear(full))raw=full;
  // Preserve the full code while removing a separately advertised series number.
  const input=raw.replace(/[®™,:;()]/g," ").replace(/[‐‑–—]/g,"-").replace(/\s+/g," ").trim();
  const known=input.match(/\b(electrolux|bosch|siemens|samsung|philips|lg|whirlpool|beko|aeg|xiaomi|sony|dyson|tefal|rowenta|runstar|bauknecht|hisense|lenovo|makita|foting|vov)\b/i);
@@ -107,6 +114,16 @@ function searchTerms(raw:string){
  const seen=new Set<string>();return [firstCode,extracted?extracted.brand+" "+extracted.code:raw,extracted?.code||code||"",...localized,raw,compact,core].map(t=>t.trim()).filter(t=>{const k=t.toLowerCase();if(t.length<5||seen.has(k))return false;seen.add(k);return true;});
 }
 function productMatch(id:string,raw:string,values:unknown[],brandFields:unknown[]=[]){
+ const shoe=footwear(raw);
+ if(shoe){
+   if(!matches("cerva",[...values,...brandFields]))return false;
+   return values.some(v=>{
+     const tokens=wordsOf(v);
+     return [shoe.family,"mf","esd",shoe.rating].every(t=>tokens.includes(t))&&
+      tokens.some(t=>/^(sandal|sandals|szandal|sandale|sandaly|sandalen)$/.test(t))&&
+      !tokens.some(t=>/^s[123](ps|pl|p)?$/.test(t)&&t!==shoe.rating);
+   });
+ }
  if(namedParts(raw))return namedVariantMatch(raw,values);
  if(matches(id,values))return true;
  if(descriptiveMatch(raw,values))return true;
@@ -194,6 +211,7 @@ function slugPages(raw:string){
 }
 function manufacturerPages(raw:string){
  const codeInfo=modelCode(raw);
+ if(codeInfo&&norm(codeInfo.brand)==="vov"&&/^vgh[0-9-]+gl[a-z]+$/i.test(codeInfo.code))return ["https://vovelectro.sk/produkt/vov-plynova-varna-doska-"+codeInfo.code.toLowerCase()];
  if(codeInfo&&codeInfo.brand.toLowerCase()==="electrolux"){
  const code=encodeURIComponent(codeInfo.code.toLowerCase()),origin="https://www.electrolux.hu";
  if(/^e\d+t\d/i.test(codeInfo.code)){
@@ -274,7 +292,7 @@ async function searchForm(origin:string,term:string){
 }
 async function searchPages(raw:string,id:string,links:string[],trace:string[],attempt=0,previous:string[]=[],barcode=""){
  const plan=searchPlans(barcode&&attempt%2===0?barcode:raw,links,attempt,previous);if(plan.skipped.length)trace.push("deferred unavailable sources: "+[...new Set(plan.skipped)].join(", "));trace.push("search strategy "+(attempt+1)+": "+plan.term.slice(0,100));
- const roots=["https://hintaseuranta.fi","https://tagdip.pl","https://www.konyhagepmarkabolt.hu","https://haku.tuotetieto.fi"];
+ const roots=footwear(raw)?["https://www.propom.hu","https://www.cerva.com"]:["https://hintaseuranta.fi","https://tagdip.pl","https://www.konyhagepmarkabolt.hu","https://haku.tuotetieto.fi"];
  const extra=await Promise.all([0,1].map(n=>searchForm(roots[(attempt+n)%roots.length],barcode&&attempt%2===0?barcode:modelCode(raw)?.code||plan.term).catch(()=>"")));
  const categories:string[]=[];
  const code=modelCode(raw);
@@ -298,17 +316,56 @@ async function sitemapSearch(raw:string,id:string,links:string[],trace:string[],
  if(!origins.length)return [];
  const offset=(Math.max(0,attempt-1)*2)%origins.length,selected=[...origins.slice(offset),...origins.slice(0,offset)].slice(0,2);
  const hits=new Set<string>();
- const scan=async(url:string,depth:number,origin:string)=>{
- const r=await get(url,"page");if(!r?.bytes||r.url.origin!==origin)return;
- const body=new TextDecoder().decode(r.bytes);if(!/<(?:\w+:)?(?:urlset|sitemapindex)\b/i.test(body))return;
- const $=cheerio.load(body,{xmlMode:true});
- const children:string[]=[];
- $("loc").each((_i,el)=>{const u=allowed($(el).text().trim(),"page");if(!u||u.origin!==origin)return;
- let slug="";try{slug=decodeURIComponent(u.pathname)}catch{return;}
- if(/\.xml$/i.test(slug)){if(depth===0&&!/blog|article|post|image|video|news|category|collection/i.test(slug))children.push(u.href);return;}
- if(productMatch(id,raw,[slug],[u.hostname.split(".").join(" ")]))hits.add(u.href);
- });
- if(depth===0&&!hits.size&&children.length){const ordered=children.sort((a,b)=>Number(/product/i.test(b))-Number(/product/i.test(a)));const k=Math.max(0,attempt-1)%ordered.length;await Promise.all([...ordered.slice(k),...ordered.slice(0,k)].slice(0,2).map(u=>scan(u,1,origin)));}
+ // Stream large sitemaps without constructing a DOM. Keep traversal bounded per run.
+ const visited=new Set<string>();
+ let remaining=24000000;
+ const first=footwear(raw)?.family||modelCode(raw)?.code.split(/[-/]/)[0]||"";
+ const scan=async(url:string,depth:number,origin:string):Promise<void>=>{
+   const u=allowed(url,"page");
+   if(!u||depth>3||visited.has(u.href)||visited.size>=8||remaining<=0||u.origin!==origin)return;
+   visited.add(u.href);
+   if(!await permitted(u,"page"))return;
+   const children:string[]=[];
+   try{
+     const res=await fetch(u,{redirect:"manual",signal:AbortSignal.timeout(8500),headers:{"User-Agent":bot,Accept:"application/xml,text/xml,text/plain"}});
+     if(!res.ok||!res.body){await res.body?.cancel();return;}
+     const reader=res.body.getReader(),decoder=new TextDecoder();
+     let buf="",bytes=0,n=0,header=false;
+     try{
+       while(bytes<12000000&&remaining>0&&hits.size<3){
+         const {value,done}=await reader.read();if(done)break;
+         bytes+=value.length;remaining-=value.length;buf+=decoder.decode(value,{stream:true});
+         if(!header){header=/<(?:\w+:)?(?:sitemapindex|urlset)\b/i.test(buf);if(!header){if(buf.length>8192)break;continue;}}
+         const re=/<loc\b[^>]*>([^<]{1,2500})<\/loc>/gi;
+         let m,end=0;
+         while((m=re.exec(buf))!==null){
+           n++;end=re.lastIndex;
+           const link=m[1].trim().replace(/&amp;/g,"&");
+           const xml=/\.xml(?:\?|$)/i.test(link);
+           if(!xml&&first&&!link.toLowerCase().includes(first.toLowerCase()))continue;
+           const item=allowed(link,"page");if(!item||item.origin!==origin)continue;
+           let slug="";try{slug=decodeURIComponent(item.pathname)}catch{continue;}
+           if(xml){
+             if(children.length<256&&!/blog|article|post|image|video|news|categor|collection/i.test(slug))children.push(item.href);
+           }else if(productMatch(id,raw,[slug],[item.hostname.split(".").join(" ")]))hits.add(item.href);
+         }
+         buf=buf.slice(end).slice(-3000);
+       }
+     }finally{await reader.cancel().catch(()=>{});}
+     trace.push("sitemap: "+u.hostname+" "+n+" links");
+     const foundHere=()=>[...hits].some(link=>new URL(link).origin===origin);
+     if(!foundHere()&&children.length){
+       const priority=(x:string)=>/product/i.test(x)?3:/\/(?:int|hu)\//i.test(x)?2:1;
+       children.sort((a,b)=>priority(b)-priority(a));
+       const pages=children.filter(x=>/products?[_-]?\d*\.xml/i.test(x));
+       const round=footwear(raw)?attempt:Math.max(0,attempt-1);
+       const start=pages.length>2?(round*2)%pages.length:0;
+       for(const child of [...children.slice(start),...children.slice(0,start)].slice(0,2)){
+         if(foundHere()||remaining<=0)break;
+         await scan(child,depth+1,origin);
+       }
+     }
+   }catch{trace.push("sitemap unavailable: "+u.hostname);}
  };
  await Promise.all(selected.map(origin=>scan(origin+"/sitemap.xml",0,origin)));
  trace.push("public sitemap candidates: "+hits.size);return [...hits].slice(0,3);
@@ -366,7 +423,11 @@ function learnedLinks(p:any,all:any[]){
  return [...ranked.values()].sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.url);
 }
 async function health(p:any){const u=allowed(p.image_url,"image");if(!u)return "unverified";try{if(!await permitted(u,"image"))return "unverified";const r=await request(u,"image",5000000);if(r?.status===404||r?.status===410)return "broken";if(!r?.bytes||!/^image\//i.test(r.type))return "unverified";const d=imageSize(r.bytes);return d.width&&d.height?"healthy":"unverified";}catch{return "unverified";}}
-async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=0,previous:string[]=[]){const p=row.product,id=identity(p);if(!id)return null;const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
+async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=0,previous:string[]=[]){const p=row.product,id=identity(p);if(!id)return null;const vov=norm(id.raw);
+ if(/^vovvgh/.test(vov)&&((vov.endsWith("glbk")&&wordsOf([p.title,p.model].join(" ")).some(t=>["feher","white"].includes(t)))||(vov.endsWith("glw")&&wordsOf([p.title,p.model].join(" ")).some(t=>["fekete","black"].includes(t))))){
+   trace.push("Eltérő szín a típusszámban és a leírásban. Ellenőrizd a terméket.");return null;
+ }
+ const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
  if(!skipReuse)for(const other of same){const o=other.product;
  const required=ean13(p.ean||p.gtin13||p.barcode);
  if(required&&required!==ean13(o.image_ean||o.ean||o.gtin13))continue;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){const exactLink=Array.isArray(p.links)&&p.links.includes(o.image_source);if(o.image_confidence!=="exact"&&!exactLink)continue;const verified=await validImage(image.href,source.href);if(verified)return {image_url:verified.url,image_source:source.href,image_confidence:"exact",image_method:"catalog-reuse",image_width:verified.width,image_height:verified.height,image_score:98};}}}
@@ -394,7 +455,16 @@ async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=
    electroluxew82u2db:["https://tagdip.pl/p/127511/odkurzacz-pionowy-electrolux-aqua-800-ew82u2db","https://haku.tuotetieto.fi/1809327","https://hintaseuranta.fi/imurit/electrolux-800-sarja-3-in-1-wet-dry-ew82u2db-varsi-imuri/14878287"]
  };
  const modelKey=codeInfo?norm(codeInfo.brand+codeInfo.code):"";
- const automatic=[...(verifiedSources[modelKey]||[]),...manufacturerPages(id.raw),...inferred,...slugPages(id.raw)].filter(u=>!blocked.has(new URL(u).hostname));
+ const vendors:Record<string,string[]>={
+   cerva:["https://www.cerva.com","https://www.propom.hu"],
+   vov:["https://vovelectro.sk"],
+   electrolux:["https://www.konyhagepmarkabolt.hu","https://hintaseuranta.fi"],
+   runstar:["https://www.runstar.com"],
+   bosch:["https://www.bosch-home.com"],
+   siemens:["https://www.siemens-home.bsh-group.com"]
+ };
+ const vendorRoots=vendors[wordsOf(id.raw)[0]]||[];
+ const automatic=[...(all.length?verifiedSources[modelKey]||[]:[]),...manufacturerPages(id.raw),...inferred,...slugPages(id.raw)].filter(u=>!blocked.has(new URL(u).hostname));
  const direct=[...new Set([...links,...automatic])].slice(0,6);
  const directHits=await Promise.all(direct.map(u=>fromPage(u,id.id,trace,id.raw)));
  const barcodes=[...new Set(trace.filter(t=>t.startsWith("matched EAN: ")).map(t=>ean13(t.slice(13))).filter(Boolean))];
@@ -410,8 +480,8 @@ async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=
  const hits=(await Promise.all(alternatives.slice(0,3).map(u=>fromPage(u,id.id,trace,id.raw)))).filter(accept);
  const usable=hits.filter(x=>x!==null);if(usable.length>1)trace.push("independently matched pages: "+usable.length);
  if(usable.length)return usable.sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0)||Math.min(1600,Math.min(b!.image_width,b!.image_height))-Math.min(1600,Math.min(a!.image_width,a!.image_height)))[0];
- if(attempt>0){
- const sitemapUrls=(await sitemapSearch(id.raw,id.id,[...learned,...links,...manufacturerPages(id.raw)],trace,attempt)).filter(u=>!direct.includes(u)&&!alternatives.includes(u));
+ if(attempt>0||footwear(id.raw)){
+ const sitemapUrls=(await sitemapSearch(id.raw,id.id,[...vendorRoots,...learned,...links,...manufacturerPages(id.raw)],trace,attempt)).filter(u=>!direct.includes(u)&&!alternatives.includes(u));
  const matches=await Promise.all(sitemapUrls.map(u=>fromPage(u,id.id,trace,id.raw)));
  const best=matches.filter(accept).filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0))[0];
  if(best)return {...best,image_method:"sitemap-search"};
@@ -466,7 +536,10 @@ Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not al
  let result:any=null,status="not_found",n=count+1;
  if(mode==="health"){status=await health(row.product);trace.push("health: "+status);n=status==="broken"?(previous==="broken"?count+1:1):0;
  if(status==="broken"&&previous==="broken"&&count>=1&&identity(row.product)){result=await find(row,all,true,trace);if(result?.image_url===row.product.image_url||Number(result?.image_score||0)<98)result=null;}}
- else {result=await find(row,all,mode==="upgrade"||(dry&&body.skip_reuse===true),trace,dry?Math.min(5,Math.max(0,Number(body.test_attempt)||0)):count,previousTrace);if(mode==="upgrade"&&Number(result?.image_score||0)<98){trace.push("replacement below strict threshold");result=null;}}
+ else {
+ const blind=dry&&body.catalog_only===true;
+ const queryRow=blind?{id:row.id,product:{title:row.product.title,model:row.product.model}}:row;
+ result=await find(queryRow,blind?[]:all,blind||mode==="upgrade"||(dry&&body.skip_reuse===true),trace,dry?Math.min(5,Math.max(0,Number(body.test_attempt)||0)):count,previousTrace);if(mode==="upgrade"&&Number(result?.image_score||0)<98){trace.push("replacement below strict threshold");result=null;}}
  if(result&&!dry&&!ownPhoto(result.image_url)){try{const local=await mirrorPhoto(result.image_url,result.image_source);if(local){result={...result,...local};trace.push("photo stored in own bucket");}else trace.push("local storage unavailable; keeping verified source");}catch{trace.push("local storage unavailable; keeping verified source");}}
  const saved=!!result&&!dry&&await save(row,result);if(result)status=dry?"found":saved?"saved":"changed";
  if(!dry)await record(row.id,saved?await fingerprint({...row.product,...result}):fp,n,status,trace,mode);
