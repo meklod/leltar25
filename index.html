@@ -410,6 +410,7 @@ function filterProducts(items,query='',type='',fresh=false,order='category'){
     return collator.compare(a.cat,b.cat)||a.row-b.row;
   });
 }
+function splitNewest(items){const recent=[],older=[];for(const x of items)(x.new?recent:older).push(x);const time=x=>Date.parse(x.new_since||'')||Date.parse(x.created_at||'')||0;recent.sort((a,b)=>time(b)-time(a)||(Number(b.row)||0)-(Number(a.row)||0)||String(a.id||'').localeCompare(String(b.id||'')));return {recent,older};}
 function safeExternal(raw){
   try{const u=new URL(String(raw));return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null}catch{return null}
 }
@@ -671,8 +672,14 @@ if(typeof document!=='undefined'){
    if(searching)byId('results-heading').textContent='Keresési találatok';
    out.replaceChildren();
    if(!items.length){out.append(node('p','empty',fresh&&!count?'Ebben a pillanatképben nincs új termék.':'Nincs találat. Próbálj rövidebb keresőkifejezést vagy másik terméktípust.'));return}
-   if(sort.value!=='category'){const c=node('div','cards');items.forEach((r,j)=>c.append(card(r,j)));out.append(c);return}
-   const group=new Map();items.forEach(x=>{if(!group.has(x.cat))group.set(x.cat,[]);group.get(x.cat).push(x)});
+   let rest=items;
+   if(!fresh&&!kind.value){
+     const {recent,older}=splitNewest(items);rest=older;
+     if(recent.length){const s=node('section','group newest-products'),h=node('div','group-head'),c=node('div','cards');h.append(node('h3','','Új termékek'),node('span','group-count',recent.length+' tétel'));recent.forEach((r,j)=>c.append(card(r,j)));s.append(h,c);out.append(s);}
+   }
+   if(!rest.length)return;
+   if(sort.value!=='category'){const c=node('div','cards');rest.forEach((r,j)=>c.append(card(r,j)));out.append(c);return}
+   const group=new Map();rest.forEach(x=>{if(!group.has(x.cat))group.set(x.cat,[]);group.get(x.cat).push(x)});
    for(const [key,rows] of group){const s=node('section','group'),h=node('div','group-head'),c=node('div','cards');h.append(node('h3','',key),node('span','group-count',rows.length+' tétel'));rows.forEach((r,j)=>c.append(card(r,j)));s.append(h,c);out.append(s)}
  }
  const filterSheet=byId('filter-sheet'),filterOpen=byId('filter-open');
@@ -726,7 +733,7 @@ if(typeof document!=='undefined'){
      if(!Array.isArray(page))throw Error('Érvénytelen adatbázis-válasz');
      result.push(...page);if(page.length<500)break;
    }
-   const items=result.map(x=>({...x.product,id:x.id}));
+   const items=result.map(x=>({...x.product,id:x.id,created_at:x.created_at}));
    const cr=await fetch(SB_URL+'/rest/v1/leltar25_category_config?id=eq.1&select=config,version',{headers:{apikey:SB_KEY},signal:AbortSignal.timeout(8000),cache:'no-store'});
    if(!cr.ok)throw Error('Kategóriák: '+cr.status);
    const configurations=await cr.json();if(!Array.isArray(configurations)||configurations.length!==1)throw Error('Kategóriabeállítás hiányzik');
