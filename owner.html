@@ -341,7 +341,14 @@ button.primary{background:var(--highlight);color:var(--highlight-ink);border-col
 .owner-card-actions{display:grid;gap:6px;margin-top:8px}.owner-card-actions button{font-size:12px;min-height:36px;padding:6px 8px;white-space:normal}.owner-card-actions .button{width:100%}
 #login-shell:has(#login[hidden]){display:none}
 @media(max-width:670px){.owner-toolbar .button{flex:1 1 43%;padding:7px 8px}#modal,#accountDialog,#categoryManager{padding:16px;width:calc(100% - 18px);max-height:92dvh}.owner-card-actions{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style></head>
+</style><style id="leltar-collapsed-links">
+.product-links{width:100%;min-width:0;margin:0;text-align:left}
+.product-links>summary{cursor:pointer;color:var(--muted);font-size:11px;line-height:1.35;font-weight:600;padding:5px 0;list-style-position:inside;white-space:normal}
+.product-links>summary:hover,.product-links[open]>summary{color:var(--gold)}
+.product-links>a{margin-top:5px!important;display:block!important;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:670px){.product-with-image .aside .product-links{flex:1 1 100%;width:100%}}
+</style>
+</head>
 <body>
 <header><div class="header-inner"><div class="brandbar"><div class="brandmark" aria-hidden="true"><img src="./leltar-icon-192.png" alt="" width="44" height="44"></div><div class="brandtext"><span class="eyebrow">Termékkatalógus</span><span class="brandsub">Tulajdonosi termékkezelő</span></div><button id="tone-toggle" class="button" type="button" aria-label="Világos vagy sötét megjelenés váltása"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg><span>Világos</span></button></div><h1>Termékkezelő</h1><a href="./" class="button" style="display:inline-flex;margin:.35rem 0 .65rem;text-decoration:none">‹ Vissza a katalógushoz</a><div id="owner-menu" hidden class="owner-toolbar"><button id="add" class="button primary">＋ Új termék</button><button id="manageCategories" class="button">Fő kategóriák kezelése</button><button id="archive-toggle" class="button" aria-pressed="false">Archívum</button><button id="reload" class="button">Frissítés</button><button id="accountSettings" class="button">Belépési adatok</button><button id="logout" class="button">Kijelentkezés</button><input id="archives" type="checkbox" hidden></div><p id="status" role="status"></p></div></header>
 <div id="login-shell" class="owner-login-shell"><form id="login"><h2 id="loginTitle">Tulajdonosi bejelentkezés</h2><p>Csak az előzetesen engedélyezett tulajdonos kezelheti a termékeket.</p><div class="fields"><label>Felhasználónév<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required></label><label>Jelszó<input id="password" type="password" autocomplete="current-password" required></label><label id="firstPassLabel" hidden>Saját jelszó az első belépés után<input id="firstPass" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label></div><p><button class="primary" type="submit">Bejelentkezés</button></p></form></div><main id="manage" hidden>
@@ -635,18 +642,20 @@ if(typeof document!=='undefined'){
    const extras=[x.sizes&&'Méret: '+x.sizes,x.gar&&'Garancia: '+x.gar,x.qty&&'Mennyiség: '+x.qty].filter(Boolean).join(' · ');
    if(extras)main.append(node('p','',extras));if(x.new)main.append(node('span','badge','Új'));if(x.image_confidence==='representative')main.append(node('p','','Illusztráció · az ábrázolt változat eltérhet'));if(x.image_confidence==='generated')main.append(node('p','','AI-illusztráció · nem termékfotó'));
    aside.append(node('strong',x.price?'price':'price missing',x.price||'Nincs megadva'));
+   const linkDetails=node('details','product-links');linkDetails.append(node('summary','','Terméklinkek'));
    const validLinks=x.links.map(safeExternal).filter(Boolean);
-   validLinks.forEach((href,i)=>{const a=node('a','',validLinks.length>1?'Leltári link '+(i+1):'Leltári link');a.href=href;a.target='_blank';a.rel='noopener noreferrer';aside.append(a)});
+   validLinks.forEach((href,i)=>{const a=node('a','',validLinks.length>1?'Leltári link '+(i+1):'Leltári link');a.href=href;a.target='_blank';a.rel='noopener noreferrer';linkDetails.append(a)});
    if(x.cat==='Cipők'){
      const found=safeExternal(x.lookup_url);
-     if(found&&!validLinks.length){const a=node('a','','Azonosított terméklink');a.href=found;a.target='_blank';a.rel='noopener noreferrer';aside.append(a)}
+     if(found&&!validLinks.length){const a=node('a','','Azonosított terméklink');a.href=found;a.target='_blank';a.rel='noopener noreferrer';linkDetails.append(a)}
      if(!x.model||(!validLinks.length&&!found)){
-       const a=node('a','','Keresés cikkszám alapján');a.href='https://www.google.com/search?q='+encodeURIComponent('"'+x.title+'" cipő');a.target='_blank';a.rel='noopener noreferrer';aside.append(a);
+       const a=node('a','','Keresés cikkszám alapján');a.href='https://www.google.com/search?q='+encodeURIComponent('"'+x.title+'" cipő');a.target='_blank';a.rel='noopener noreferrer';linkDetails.append(a);
      }
    }else if(!validLinks.length){
      const found=safeExternal(x.lookup_url);
-     const a=node('a','',found?'Azonosított terméklink':'Termék keresése');a.href=found||'https://www.google.com/search?q='+encodeURIComponent([x.title,x.model].filter(Boolean).join(' '));a.target='_blank';a.rel='noopener noreferrer';aside.append(a);
+     const a=node('a','',found?'Azonosított terméklink':'Termék keresése');a.href=found||'https://www.google.com/search?q='+encodeURIComponent([x.title,x.model].filter(Boolean).join(' '));a.target='_blank';a.rel='noopener noreferrer';linkDetails.append(a);
    }
+   if(linkDetails.children.length>1)aside.append(linkDetails);
    aside.append(ownerActions(x));el.append(productThumb(x),main,aside);return el;
  }
  function render(){
