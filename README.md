@@ -4,3 +4,6 @@ Supabase is authoritative: Sivatagi12 (Munka). Tables `leltar25_products` and `l
 
 ## 4.1 Realtime
 A private trigger increments public.leltar25_revision after any catalogue mutation. The public revision carries no product content, including archived content. Supabase Realtime notifies browsers; they fetch active rows through the existing RLS-protected REST API. Reconnect and foreground refresh recover missed events; 30-second fallback polling is used only while disconnected. No legacy Google or GitHub inventory sync.
+
+## 4.2 Google sheet remains primary
+Supabase Cron invokes leltar25-sheet-sync every minute; authenticated server-side import reconciles sheet rows transactionally. Existing manually added rows and archive decisions are retained. Removed sheet rows are hidden from public view. Realtime notifications are sent after changed rows. Legacy GitHub workflow no longer imports Google data. Image-search automation is still paused.

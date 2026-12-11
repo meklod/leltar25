@@ -615,11 +615,11 @@ if(typeof document!=='undefined'){
    line('Adatfrissítés',syncNote,delayed?'warn':'');
    line('Supabase adatbázis','Sivatagi12 · közvetlen felhőkapcsolat');
    line('Élő szinkron',liveConnected?'Kapcsolódva · eseményvezérelt':navigator.onLine?'Újracsatlakozás / tartalék lekérdezés':'Offline',liveConnected?'ok':'warn');
-   line('Google-táblázat','Korábbi forrás · csak biztonsági mentés');
+   line('Google-táblázat',sheetHealth?.outcome==='success'?'Supabase-import: '+displayTime(sheetHealth.successful_at):sheetHealth?.outcome==='failure'?'Importhiba · előző adatok megőrizve':'Percenkénti Supabase-import',sheetHealth?.outcome==='success'?'ok':'warn');
    line('Helyi mentés',localSaved===true?'Sikeres':localSaved===false?'Nem elérhető – böngésző korlátozza':'Nincs még igazolva',localSaved===true?'ok':'warn');
    line('Termékképek',data.filter(x=>safeExternal(x.image_url)).length+' / '+data.length+' azonosított képhivatkozás');
    line('Kép vagy link nélkül',String(data.filter(x=>!x.image_url||(!x.links.length&&!x.lookup_url)).length)+' termék');
-   line('Alkalmazás verziója','LELTÁR25 · 4.1 Supabase Realtime');
+   line('Alkalmazás verziója','LELTÁR25 · 4.2 Google + Supabase Realtime');
    healthList.append(g);
  }
  function setSyncStatus(note=''){
@@ -656,6 +656,8 @@ if(typeof document!=='undefined'){
    if(online){try{const result=accept(await getJSON(primary));if(result!==false)return result}catch(e){}}
    return accept(await getJSON(backup,online?10000:3000));
  }
+ let sheetHealth=null;
+ async function refreshSheetHealth(){try{const r=await fetch(SB_URL+'/rest/v1/leltar25_import_status?id=eq.1&select=checked_at,successful_at,outcome,row_count',{headers:{apikey:SB_KEY},cache:'no-store',signal:AbortSignal.timeout(8000)});if(r.ok)sheetHealth=(await r.json())[0]||null;}catch(e){}}
  let liveConnected=false,liveSocket=null,liveRetry=null,liveHeartbeat=null,liveJoinTimeout=null,liveLastHeartbeat=0,liveRef=0,refreshQueued=false,liveDelay=1000;
  const LIVE_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFpc3FydXZwcGp5anNrZnltbGlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MzkwNTEsImV4cCI6MjExMjUxNTA1MX0.cEG7wp6fYgdjeYFp9UXyM20DXXxZIJX4HaccfVsmLDw";
  function clearLiveTimers(){clearInterval(liveHeartbeat);clearTimeout(liveJoinTimeout);liveHeartbeat=null;liveJoinTimeout=null;}
@@ -704,13 +706,13 @@ if(typeof document!=='undefined'){
      useSnapshot(await fetchSupabaseCatalogue());
      setSyncStatus(liveConnected?'Supabase Realtime · élő':'Supabase · naprakész');
    }catch(e){setSyncStatus(online?'nem sikerült ellenőrizni · mentett katalógus':'offline · mentett katalógus')}
-   try{}catch(e){}
+   if(healthSheet.open)await refreshSheetHealth();
    finally{syncBusy=false;healthRefresh.disabled=false;renderHealth();if(refreshQueued){refreshQueued=false;liveRefresh()}}
  }
  healthOpen.addEventListener('click',()=>{
    if(healthSheet.open)return;
    healthScroll=window.scrollY;healthBodyTop=document.body.style.top;document.body.style.top=-healthScroll+'px';
-   document.documentElement.classList.add('category-modal-open');healthOpen.setAttribute('aria-expanded','true');healthSheet.showModal();renderHealth();
+   document.documentElement.classList.add('category-modal-open');healthOpen.setAttribute('aria-expanded','true');healthSheet.showModal();renderHealth();refreshSheetHealth().then(renderHealth);
  });
  function releaseHealth(){
    if(healthSheet.open||healthOpen.getAttribute('aria-expanded')!=='true')return;
