@@ -358,14 +358,25 @@ const normalize=s=>String(s??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').
 const skuCompact=s=>normalize(s).replace(/ /g,'');
 const collator=new Intl.Collator('hu',{sensitivity:'base',numeric:true});
 const priceOf=x=>{const m=String(x.price||'').trim().match(/^([\d\s\u00a0]+)(?:\s*Ft)?$/i);return m&&m[1].trim()?Number(m[1].replace(/\s/g,'')):null};
-const categoryGroups=[{"id":"large","label":"Háztartási nagygépek","exact":["Páraelszívók","Mosógépek","Mosó-szárítógépek","Beépíthető sütő/mikro","Mikrohullámú sütők","Főzőlapok","Sütők és sütőszettek","Mosogatógépek","Hűtők","Fagyasztók","Kombinált tűzhelyek"],"pattern":"mosogep|mosogatogep|szaritogep|paraelsziv|fozolap|tuzhely|mikrohullam|beepitheto suto|sutoszett|fagyaszto|hutoszekreny|^hutok?$|^sutok?$|borhuto"},{"id":"kitchen","label":"Konyhai kisgépek","exact":["Ballonos vízgép","Pároló","Függőleges grill","Jégkockakészítő ipari","Kávéfőző","Airfryerek","Vattacukor készítő","Kenyérpirító","Turmixgép/smoothie","Konyhai robotgép"],"pattern":"air\\s?fryer|kavefoz|turmix|kenyerpir|vizforral|konyhai robot|parolo|jegkocka|vattacukor|ballonos viz|szendvicssut|kontaktgrill|fuggoleges grill|forrolevegos|kenyersut|rizsfoz|gyumolcscentrifuga|goffri"},{"id":"home","label":"Otthon és háztartás","exact":["Vasalók","Légtisztító","Univerzális tisztító spray","Porszívók","Fali tükrök","Irodai székek","Vendégágy","Macskaitató szökőkút"],"pattern":"porszivo|vasalo|tisztito|legtisztito|parologtato|paratlanito|tukor|\\bszek(?:ek)?\\b|butor|\\bagy(?:ak|keret|nemu)?\\b|vendegagy|matrac|szonyeg|macska|kutya|kisallat|felmoso|goztisztito|ablaktisztito|fuggony|hajszarito|hajvasalo|hajformazo|borotva|varrogep"},{"id":"garden","label":"Kert és kültér","exact":["Grillkellékek","Gázgrill","Kertészeti szárító","Sátor","Napvitorlák"],"pattern":"grill|kertesz|kerti|napvitorla|napernyo|sator|fuves|funyiro|soveny|kulteri|medence|ontoz"},{"id":"lighting","label":"Világítás és okosotthon","exact":["Üveg függőlámpák","Mennyezeti ventilátorok","Mennyezeti ventilátorok lámpával","Wifis radiátor szelep","Okosaljzat","LED fényfüzérek"],"pattern":"lampa|vilagitas|fenyfuzer|ventilator|okosaljzat|okoskonnektor|radiator|termosztat|okosotthon|led szalag|izz[oó]|klima|villanykorte|ventillator|ventillator"},{"id":"electronics","label":"Elektronika és szórakoztatás","exact":["Kaputelefon beltéri egys","Gyerek fényképező","Ébresztőóra"],"pattern":"\\btv\\b|televizio|\\boled\\b|\\bqled\\b|monitor|hangszoro|hangprojektor|soundbar|szamitogep|laptop|notebook|tablet|mobiltelefon|okostelefon|^telefon|headset|fulhallgato|fejhallgato|konzol|playstation|xbox|nintendo|projektor|fenykepezo|kamera|kaputelefon|nyomtato|multifunkcios gep|ebresztoora|router|billentyuzet|eger|powerbank|okosora|\\bpc\\b|grafikus kartya|videokartya|elektronika|\\bvr\\b|virtualis valosag|okosszemuveg|bluetooth hang|media lejatszo|merevlemez|ssd|webkamera|mikrofon|okoskarkoto"},{"id":"tools","label":"Szerszámok és barkács","exact":["Makita töltő+akksi","Megszakító","Maszkoló szalag","Mélykút szivattyú","Multifunkciós gép"],"pattern":"makita|szerszam|furo|csavaroz|furesz|szivattyu|megszakito|maszkolo|barkacs|csavar|hegeszt|csiszolo|kompresszor|szereles"},{"id":"shoes","label":"Cipők","exact":["Cipők","Munkavédelmi cipők"],"pattern":"cipo|labbel|bakancs|papucs|szandal|sneaker"},{"id":"kids","label":"Gyermek és baba","exact":["Ülésmagasító","Gyermek bútor","Ugrálóvár","Gumipók szett","Bébiőr"],"pattern":"bebi|baba|gyermek|gyerek|ulesmagasito|ugralovar|jatek|gumipok|pelenka|babaszek|etetoszek|babakocsi|gyerekagy|gyerekules|gyerekjatek|lego"},{"id":"sport","label":"Sport és szabadidő","exact":["Okosmérleg","Yoga matrac","Kerékpáros táska","Futópad"],"pattern":"futopad|joga|yoga|kerekpar|sport|fitnesz|sulyzo|edzo|okosmerleg|tornaszonyeg|tornapad|edzopad|szobakerekpar|ellipszis|tenisz|labda|uszoszemuveg|kempingfotel"},{"id":"other","label":"Egyéb termékek","exact":["Golyóstoll","Kártyatartó/pénztárca","Alkoholszonda"],"pattern":""}];
+const defaultCategoryGroups=[{"id":"large","label":"Háztartási nagygépek","exact":["Páraelszívók","Mosógépek","Mosó-szárítógépek","Beépíthető sütő/mikro","Mikrohullámú sütők","Főzőlapok","Sütők és sütőszettek","Mosogatógépek","Hűtők","Fagyasztók","Kombinált tűzhelyek"],"pattern":"mosogep|mosogatogep|szaritogep|paraelsziv|fozolap|tuzhely|mikrohullam|beepitheto suto|sutoszett|fagyaszto|hutoszekreny|^hutok?$|^sutok?$|borhuto"},{"id":"kitchen","label":"Konyhai kisgépek","exact":["Ballonos vízgép","Pároló","Függőleges grill","Jégkockakészítő ipari","Kávéfőző","Airfryerek","Vattacukor készítő","Kenyérpirító","Turmixgép/smoothie","Konyhai robotgép"],"pattern":"air\\s?fryer|kavefoz|turmix|kenyerpir|vizforral|konyhai robot|parolo|jegkocka|vattacukor|ballonos viz|szendvicssut|kontaktgrill|fuggoleges grill|forrolevegos|kenyersut|rizsfoz|gyumolcscentrifuga|goffri"},{"id":"home","label":"Otthon és háztartás","exact":["Vasalók","Légtisztító","Univerzális tisztító spray","Porszívók","Fali tükrök","Irodai székek","Vendégágy","Macskaitató szökőkút"],"pattern":"porszivo|vasalo|tisztito|legtisztito|parologtato|paratlanito|tukor|\\bszek(?:ek)?\\b|butor|\\bagy(?:ak|keret|nemu)?\\b|vendegagy|matrac|szonyeg|macska|kutya|kisallat|felmoso|goztisztito|ablaktisztito|fuggony|hajszarito|hajvasalo|hajformazo|borotva|varrogep"},{"id":"garden","label":"Kert és kültér","exact":["Grillkellékek","Gázgrill","Kertészeti szárító","Sátor","Napvitorlák"],"pattern":"grill|kertesz|kerti|napvitorla|napernyo|sator|fuves|funyiro|soveny|kulteri|medence|ontoz"},{"id":"lighting","label":"Világítás és okosotthon","exact":["Üveg függőlámpák","Mennyezeti ventilátorok","Mennyezeti ventilátorok lámpával","Wifis radiátor szelep","Okosaljzat","LED fényfüzérek"],"pattern":"lampa|vilagitas|fenyfuzer|ventilator|okosaljzat|okoskonnektor|radiator|termosztat|okosotthon|led szalag|izz[oó]|klima|villanykorte|ventillator|ventillator"},{"id":"electronics","label":"Elektronika és szórakoztatás","exact":["Kaputelefon beltéri egys","Gyerek fényképező","Ébresztőóra"],"pattern":"\\btv\\b|televizio|\\boled\\b|\\bqled\\b|monitor|hangszoro|hangprojektor|soundbar|szamitogep|laptop|notebook|tablet|mobiltelefon|okostelefon|^telefon|headset|fulhallgato|fejhallgato|konzol|playstation|xbox|nintendo|projektor|fenykepezo|kamera|kaputelefon|nyomtato|multifunkcios gep|ebresztoora|router|billentyuzet|eger|powerbank|okosora|\\bpc\\b|grafikus kartya|videokartya|elektronika|\\bvr\\b|virtualis valosag|okosszemuveg|bluetooth hang|media lejatszo|merevlemez|ssd|webkamera|mikrofon|okoskarkoto"},{"id":"tools","label":"Szerszámok és barkács","exact":["Makita töltő+akksi","Megszakító","Maszkoló szalag","Mélykút szivattyú","Multifunkciós gép"],"pattern":"makita|szerszam|furo|csavaroz|furesz|szivattyu|megszakito|maszkolo|barkacs|csavar|hegeszt|csiszolo|kompresszor|szereles"},{"id":"shoes","label":"Cipők","exact":["Cipők","Munkavédelmi cipők"],"pattern":"cipo|labbel|bakancs|papucs|szandal|sneaker"},{"id":"kids","label":"Gyermek és baba","exact":["Ülésmagasító","Gyermek bútor","Ugrálóvár","Gumipók szett","Bébiőr"],"pattern":"bebi|baba|gyermek|gyerek|ulesmagasito|ugralovar|jatek|gumipok|pelenka|babaszek|etetoszek|babakocsi|gyerekagy|gyerekules|gyerekjatek|lego"},{"id":"sport","label":"Sport és szabadidő","exact":["Okosmérleg","Yoga matrac","Kerékpáros táska","Futópad"],"pattern":"futopad|joga|yoga|kerekpar|sport|fitnesz|sulyzo|edzo|okosmerleg|tornaszonyeg|tornapad|edzopad|szobakerekpar|ellipszis|tenisz|labda|uszoszemuveg|kempingfotel"},{"id":"other","label":"Egyéb termékek","exact":["Golyóstoll","Kártyatartó/pénztárca","Alkoholszonda"],"pattern":""}];
+let categoryGroups=defaultCategoryGroups.slice(),categoryAssignments=Object.create(null),categoryConfig={groups:[],assignments:{}};
+function applyCategoryConfig(raw){
+ const cfg=raw&&Array.isArray(raw.groups)&&raw.assignments&&typeof raw.assignments==='object'&&!Array.isArray(raw.assignments)?raw:{groups:[],assignments:{}};
+ const groups=new Map(defaultCategoryGroups.map(g=>[g.id,{...g}]));
+ for(const g of cfg.groups){if(!g||typeof g.id!=='string'||!/^[a-z0-9-]{1,60}$/.test(g.id)||typeof g.label!=='string'||!g.label.trim()||g.label.length>120)continue;const previous=groups.get(g.id);groups.set(g.id,{...(previous||{id:g.id,exact:[],pattern:''}),label:g.label.trim()})}
+ categoryGroups=[...groups.values()];categoryAssignments=Object.create(null);
+ for(const [key,id] of Object.entries(cfg.assignments)){if(typeof id==='string'&&groups.has(id))categoryAssignments[key]=id}
+ categoryConfig={groups:cfg.groups.filter(g=>g&&groups.has(g.id)&&typeof g.label==='string'),assignments:{...categoryAssignments}};
+}
 const mainCategoryPrefix='@main:';
-const categoryExact=new Map(categoryGroups.flatMap(g=>g.exact.map(t=>[normalize(t),g.id])));
+const categoryExact=new Map(defaultCategoryGroups.flatMap(g=>g.exact.map(t=>[normalize(t),g.id])));
 const rulePriority=['shoes','sport','kids','kitchen','garden','large','lighting','tools','electronics','home'];
-const categoryRules=rulePriority.map(id=>[id,new RegExp(categoryGroups.find(g=>g.id===id).pattern,'i')]);
+const categoryRules=rulePriority.map(id=>[id,new RegExp(defaultCategoryGroups.find(g=>g.id===id).pattern,'i')]);
 function mainCategory(type){
   const key=normalize(type),exact=categoryExact.get(key);
+  if(Object.hasOwn(categoryAssignments,key))return categoryAssignments[key];
   if(exact)return exact;
+  const named=categoryGroups.find(g=>normalize(g.label)===key);if(named)return named.id;
   if(/\b(?:tv|oled|qled|vr)\b|televizio|monitor|hangprojektor|playstation|xbox|nintendo/.test(key))return 'electronics';
   if(/szamitogep(?:es)? szek|gamer szek|hajszarito|hajformazo/.test(key))return 'home';
   return categoryRules.find(([id,rule])=>rule.test(key))?.[0]||'other';
@@ -431,7 +442,7 @@ if(typeof document!=='undefined'){
    if(!desktopNav||!desktopMode())return;
    const totals=new Map(),types=new Map();
    for(const p of data){const id=mainCategory(p.cat);totals.set(id,(totals.get(id)||0)+1);types.set(p.cat,(types.get(p.cat)||0)+1)}
-   const signature=JSON.stringify([kind.value,[...totals],[...types],[...desktopExpanded]]);
+   const signature=JSON.stringify([kind.value,categoryGroups.map(g=>[g.id,g.label]),[...totals],[...types],[...desktopExpanded]]);
    if(signature===desktopSignature)return;
    desktopSignature=signature;
    const focused=desktopNav.contains(document.activeElement)?document.activeElement.dataset.navKey:null;
@@ -697,7 +708,10 @@ if(typeof document!=='undefined'){
      result.push(...page);if(page.length<500)break;
    }
    const items=result.map(x=>({...x.product,id:x.id}));
-   return {schema:2,updated_at:new Date().toISOString(),items};
+   const cr=await fetch(SB_URL+'/rest/v1/leltar25_category_config?id=eq.1&select=config,version',{headers:{apikey:SB_KEY},signal:AbortSignal.timeout(8000),cache:'no-store'});
+   if(!cr.ok)throw Error('Kategóriák: '+cr.status);
+   const configurations=await cr.json();if(!Array.isArray(configurations)||configurations.length!==1)throw Error('Kategóriabeállítás hiányzik');
+   return {schema:2,updated_at:new Date().toISOString(),items,category_config:configurations[0].config};
  }
  const healthURL='https://raw.githubusercontent.com/meklod/leltar25/main/sync-status.json';
  const healthSheet=byId('health-sheet'),healthOpen=byId('health-open'),healthList=byId('health-list'),healthRefresh=byId('health-refresh');
@@ -732,7 +746,7 @@ if(typeof document!=='undefined'){
    line('Helyi mentés',localSaved===true?'Sikeres':localSaved===false?'Nem elérhető – böngésző korlátozza':'Nincs még igazolva',localSaved===true?'ok':'warn');
    line('Termékképek',data.filter(x=>safeExternal(x.image_url)).length+' / '+data.length+' azonosított képhivatkozás');
    line('Kép vagy link nélkül',String(data.filter(x=>!x.image_url||(!x.links.length&&!x.lookup_url)).length)+' termék');
-   line('Alkalmazás verziója','LELTÁR25 · 4.2 Google + Supabase Realtime');
+   line('Alkalmazás verziója','LELTÁR25 · 4.3 Dinamikus kategóriák');
    healthList.append(g);
  }
  function setSyncStatus(note=''){
@@ -744,9 +758,10 @@ if(typeof document!=='undefined'){
    const stamp=Date.parse(snapshot?.updated_at);
    if(!Number.isFinite(stamp)||stamp>Date.now()+300000||!Array.isArray(snapshot.items)||(!snapshot.items.length&&snapshot.schema!==2)||!snapshot.items.every(x=>x&&Number.isInteger(x.row)&&typeof x.title==='string'&&typeof x.model==='string'&&typeof x.cat==='string'&&Array.isArray(x.links)&&typeof x.price==='string'))throw Error('Érvénytelen katalógus');
    if(stamp<lastSync)return false;
-   const before=JSON.stringify(data);
+   const before=JSON.stringify([data,categoryConfig]);
+   if(snapshot.category_config)applyCategoryConfig(snapshot.category_config);
    data=prepareItems(snapshot.items,stamp);lastSync=stamp;lookup=snapshot.shoe_lookup||lookup;
-   if(before!==JSON.stringify(data)){rebuildFilters();render()}
+   if(before!==JSON.stringify([data,categoryConfig])){desktopSignature='';rebuildFilters();render()}
    try{localStorage.setItem(storageKey,JSON.stringify(snapshot));localSaved=true}catch(e){localSaved=false}
    return true;
  }
