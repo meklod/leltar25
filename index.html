@@ -841,7 +841,9 @@ if(typeof document!=='undefined'){
    let rest=items;
    if(!fresh&&!kind.value){
      const {recent,older}=splitNewest(items);rest=older;
-     if(recent.length){const s=node('section','group newest-products'),h=node('div','group-head'),c=node('div','cards');h.append(node('h3','','Új termékek'),node('span','group-count',recent.length+' tétel'));recent.forEach((r,j)=>c.append(card(r,j)));s.append(h,c);out.append(s);}
+     const recentGroups=new Map();
+     recent.forEach(x=>{if(!recentGroups.has(x.cat))recentGroups.set(x.cat,[]);recentGroups.get(x.cat).push(x)});
+     for(const [key,rows] of recentGroups){const s=node('section','group newest-products'),h=node('div','group-head'),c=node('div','cards');h.append(node('h3','',key),node('span','group-count',rows.length+' tétel'));rows.forEach((r,j)=>c.append(card(r,j)));s.append(h,c);out.append(s);}
    }
    if(!rest.length)return;
    if(sort.value!=='category'){const c=node('div','cards');rest.forEach((r,j)=>c.append(card(r,j)));out.append(c);return}
