@@ -33,28 +33,47 @@ async function get(raw:string,kind:"page"|"image",relative?:string){
  try{const u=allowed(raw,kind,relative);if(!u||!await permitted(u,kind))return null;return await request(u,kind,kind==="page"?2000000:5000000);}catch{return null;}
 }
 const norm=(s:unknown)=>String(s??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-function identity(p:any){const raw=String(p.model||p.title||"").split(",")[0].trim();const id=norm(raw);return id.length>=5&&/\d/.test(id)?{raw,id}:null;}
+function identity(p:any){
+ const title=String(p.title||"").trim(), model=String(p.model||"").split(",")[0].trim();
+ // A shoe article number is more discriminating than a product-family name.
+ const sku=/^[A-Z0-9]{3,12}[-/ ][A-Z0-9]{2,6}$/i.test(title)&&/\d/.test(title)&&/[a-z]/i.test(title);
+ const raw=sku?title:model||title;
+ const id=norm(raw);
+ return id.length>=5&&/\d/.test(id)?{raw,id}:null;
+}
 function matches(id:string,values:unknown[]){return values.some(v=>{const words=String(v??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().match(/[a-z0-9]+/g)||[];for(let i=0;i<words.length;i++){let joined="";for(let j=i;j<words.length&&joined.length<id.length;j++){joined+=words[j];if(joined===id)return true;}}return false;});}
 function images(v:any):string[]{if(typeof v==="string")return [v];if(Array.isArray(v))return v.flatMap(images);if(v&&typeof v==="object")return images(v.contentUrl||v.url||v["@id"]);return [];}
 function products(v:any,depth=0):any[]{if(!v||typeof v!=="object"||depth>12)return [];if(Array.isArray(v))return v.flatMap(x=>products(x,depth+1));const t=Array.isArray(v["@type"])?v["@type"]:[v["@type"]];const own=t.some((x:any)=>String(x).split("/").pop()==="Product")?[v]:[];return own.concat(products(v["@graph"],depth+1),products(v.mainEntity,depth+1));}
 async function validImage(raw:string,relative:string){const r=await get(raw,"image",relative);if(!r?.bytes||!/^image\/(jpeg|png|webp|gif|avif)\b/i.test(r.type))return null;try{const d=imageSize(r.bytes);if((d.width||0)<250||(d.height||0)<250||Math.max(d.width,d.height)/Math.min(d.width,d.height)>4)return null;return r.url.href;}catch{return null;}}
-async function fromPage(url:string,id:string){const r=await get(url,"page");if(!r?.bytes||!r.type.includes("html"))return null;const $=cheerio.load(new TextDecoder().decode(r.bytes));
+async function fromPage(url:string,id:string,trace:string[]=[]){const r=await get(url,"page");if(!r?.bytes||!r.type.includes("html")){trace.push("page unavailable: "+(allowed(url,"page")?.hostname||"unsupported")+(r?" HTTP "+r.status:""));return null;}const $=cheerio.load(new TextDecoder().decode(r.bytes));
  const candidates:string[]=[];
  $("script[type='application/ld+json']").each((_i,el)=>{try{for(const p of products(JSON.parse($(el).text()))){if(matches(id,[p.name,p.mpn,p.sku,p.model,p.productID,String(p.brand?.name||p.brand||'')+' '+String(p.name||'')]))candidates.push(...images(p.image));}}catch{}});
  const title=$("meta[property='og:title']").attr("content")||$("title").text();
- if(matches(id,[title,$("h1").first().text()])){for(const selector of ["meta[property='og:image:secure_url']","meta[property='og:image']","meta[name='twitter:image']"]){const v=$(selector).attr("content");if(v)candidates.push(v);}}
- for(const v of [...new Set(candidates)].slice(0,3)){const image=await validImage(v,r.url.href);if(image)return {image_url:image,image_source:r.url.href,image_confidence:"exact",image_method:"smart-engine"};}
+ const heading=$("h1").first().text(),ogType=$("meta[property='og:type']").attr("content")||"";
+ const canonical=$("link[rel='canonical']").attr("href")||r.url.href;
+ let slug="";try{slug=decodeURIComponent(new URL(canonical,r.url.href).pathname)}catch{}
+ const hasProduct=$("[itemtype*='schema.org/Product']").length>0||ogType.toLowerCase().includes("product")||$("meta[property='product:price:amount']").length>0;
+ // Never accept a generic search-results page or a category banner.
+ const primaryMatch=matches(id,[title,heading])||(hasProduct&&matches(id,[slug])&&matches(id,[heading+" "+title]));
+ if(primaryMatch&&(hasProduct||heading.trim())){
+   for(const selector of ["meta[property='og:image:secure_url']","meta[property='og:image']","meta[name='twitter:image']","link[rel='image_src']"]){const v=$(selector).attr("content")||$(selector).attr("href");if(v)candidates.push(v);}
+   $("[itemprop='image'],img[data-main-image],img#landingImage,img#main-image").each((_i,el)=>{const a=$(el);const v=a.attr("content")||a.attr("data-src")||a.attr("src");if(v)candidates.push(v);});
+ }
+ // A gallery image bearing the exact model identifier is independently useful.
+ if(primaryMatch)$("img").each((_i,el)=>{const a=$(el);const v=a.attr("data-src")||a.attr("src");if(v&&matches(id,[a.attr("alt"),v]))candidates.push(v);});
+ trace.push("page "+r.url.hostname+": "+candidates.length+" image candidates");
+ for(const v of [...new Set(candidates)].slice(0,5)){const image=await validImage(v,r.url.href);if(image)return {image_url:image,image_source:r.url.href,image_confidence:"exact",image_method:"smart-engine"};}
  return null;
 }
 function searches(raw:string){const q=encodeURIComponent(raw);return ["https://www.arukereso.hu/CategorySearch.php?st="+q,"https://www.alza.hu/search.htm?exps="+q,"https://www.otto.de/suche/"+q+"/"];}
 async function searchPages(raw:string,id:string){const found=new Set<string>();for(const url of searches(raw)){const r=await get(url,"page");if(!r?.bytes||!r.type.includes("html"))continue;const $=cheerio.load(new TextDecoder().decode(r.bytes));$("a[href]").each((_i,a)=>{const href=$(a).attr("href")||"",u=allowed(href,"page",r.url.href);if(u&&u.href!==r.url.href&&matches(id,[$(a).text(),decodeURIComponent(u.pathname)]))found.add(u.href);});if(found.size>=3)break;}return [...found].slice(0,3);}
 async function rpc(name:string,body:any){const r=await fetch(base+"/rest/v1/rpc/"+name,{method:"POST",headers:dbHeaders,body:JSON.stringify(body)});if(!r.ok)throw Error("RPC "+r.status);return r.json();}
 async function rows(){const r=await fetch(base+"/rest/v1/leltar25_products?select=id,product,updated_at,archived&archived=eq.false&order=id&limit=1000",{headers:dbHeaders});if(!r.ok)throw Error("Catalog "+r.status);return await r.json() as any[];}
-async function find(row:any,all:any[]){const p=row.product,id=identity(p);if(!id)return null;const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
- for(const other of same){const o=other.product;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){return {image_url:image.href,image_source:source.href,image_confidence:o.image_confidence||"exact",image_method:"catalog-reuse"};}}}
+async function find(row:any,all:any[],skipReuse=false,trace:string[]=[]){const p=row.product,id=identity(p);if(!id)return null;const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
+ if(!skipReuse)for(const other of same){const o=other.product;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){return {image_url:image.href,image_source:source.href,image_confidence:o.image_confidence||"exact",image_method:"catalog-reuse"};}}}
  const links=[...(Array.isArray(p.links)?p.links:[]),p.lookup_url,...same.flatMap(x=>Array.isArray(x.product.links)?x.product.links:[])].filter(x=>typeof x==="string");
- for(const u of [...new Set(links)].slice(0,3)){const result=await fromPage(u,id.id);if(result)return result;}
- for(const u of await searchPages(id.raw,id.id)){const result=await fromPage(u,id.id);if(result)return result;}return null;
+ for(const u of [...new Set(links)].slice(0,3)){const result=await fromPage(u,id.id,trace);if(result)return result;}
+ for(const u of await searchPages(id.raw,id.id)){const result=await fromPage(u,id.id,trace);if(result)return result;}return null;
 }
 async function save(row:any,result:any){const q=new URLSearchParams({id:"eq."+row.id,archived:"eq.false",updated_at:"eq."+row.updated_at,or:"(product->>image_url.is.null,product->>image_url.eq.)"});
  const r=await fetch(base+"/rest/v1/leltar25_products?"+q,{method:"PATCH",headers:{...dbHeaders,Prefer:"return=representation"},body:JSON.stringify({product:{...row.product,...result},updated_at:new Date().toISOString()})});if(!r.ok)throw Error("Save "+r.status);return (await r.json()).length===1;}
@@ -63,5 +82,5 @@ Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not al
  const missing=all.filter(x=>!String(x.product.image_url||"").trim()&&identity(x.product));const target=dry&&typeof body.test_id==="string"?all.find(x=>x.id===body.test_id):null;
  if(dry&&!target)return Response.json({status:"no_test_target",missing:missing.length});
  const selected=target?[target]:missing.length?[missing[Math.floor(Date.now()/600000)%missing.length]]:[];
- const results=[];for(const row of selected){const result=await find(row,all);const saved=!!result&&!dry&&await save(row,result);results.push({id:row.id,found:!!result,saved,...(dry&&result?{image:result.image_url,source:result.image_source}:{})});}
+ const results=[];for(const row of selected){const trace:string[]=[];const result=await find(row,all,dry&&body.skip_reuse===true,trace);const saved=!!result&&!dry&&await save(row,result);results.push({id:row.id,found:!!result,saved,...(dry?{trace,method:result?.image_method,...(result?{image:result.image_url,source:result.image_source}:{})}:{})});}
  return Response.json({status:"ok",dry_run:dry,missing:missing.length,results});}catch(e){console.error("Smart Image Engine:",String(e).slice(0,180));return Response.json({status:"failure"},{status:500});}});
