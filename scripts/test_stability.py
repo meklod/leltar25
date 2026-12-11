@@ -146,25 +146,25 @@ class SearchTests(unittest.TestCase):
         hits=[self.hit("Nike Pegasus 42","one.example.org"),self.hit("Nike Pegasus 42","second.example.com"),self.hit("Nike Dunk Low Retro","nike.com")]
         self.assertEqual(shoes.choose("DD1391-100",hits)["model"],"Nike Dunk Low Retro")
     def test_no_key(self):
-        with patch.dict(os.environ,{"SERPAPI_KEY":""}):
+        with patch.dict(os.environ,{"SERPAPI_KEY":"unused-existing-key"}),patch.object(shoes.urllib.request,"urlopen") as request:
             state=shoes.lookup_rows([shoe()],{},NOW,inv.safe_link)
-            self.assertFalse(state["configured"]);self.assertEqual(state["count"],0)
+            self.assertFalse(state["configured"]);self.assertEqual(state["count"],0);request.assert_not_called()
     def test_no_local_month_limit(self):
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}),patch.object(shoes.urllib.request,"urlopen") as request:
+        with patch.object(shoes,"_legacy_search_token",return_value="mock"),patch.object(shoes.urllib.request,"urlopen") as request:
             request.return_value.__enter__.return_value.read.return_value=b'{"organic_results":[]}'
             state=shoes.lookup_rows([shoe()],{"shoe_lookup":{"month":"2026-12","count":150}},NOW,inv.safe_link)
             self.assertEqual(state["result"],"ok");self.assertEqual(state["count"],151)
             self.assertIsNone(state["limit"]);request.assert_called_once()
     def test_no_match_retries_next_sync(self):
         cache={shoes.compact("DD1391-100"):{"status":"no_match","checked":NOW.isoformat()}}
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}),patch.object(shoes.urllib.request,"urlopen") as request:
+        with patch.object(shoes,"_legacy_search_token",return_value="mock"),patch.object(shoes.urllib.request,"urlopen") as request:
             request.return_value.__enter__.return_value.read.return_value=b'{"organic_results":[]}'
             state=shoes.lookup_rows([shoe()],{"shoe_lookup":{"cache":cache}},NOW+dt.timedelta(minutes=15),inv.safe_link)
             self.assertEqual(state["count"],1);request.assert_called_once()
     def test_global_cooldown_and_cache(self):
         rows=[shoe(),shoe(row=2,sku="XX1234-100"),shoe(row=3,sku="YY1234-100")]
         cache={shoes.compact("YY1234-100"):{"model":"Known shoe","url":"https://example.org/p"}}
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}),patch.object(shoes.urllib.request,"urlopen",side_effect=OSError("simulated")) as request:
+        with patch.object(shoes,"_legacy_search_token",return_value="mock"),patch.object(shoes.urllib.request,"urlopen",side_effect=OSError("simulated")) as request:
             state=shoes.lookup_rows(rows,{"shoe_lookup":{"cache":cache}},NOW,inv.safe_link)
             self.assertEqual(request.call_count,1);self.assertEqual(state["result"],"error")
             self.assertEqual(rows[2]["model"],"Known shoe");self.assertEqual(state["pending"],2)
@@ -173,7 +173,7 @@ class SearchTests(unittest.TestCase):
     def test_match_preserves_existing_model(self):
         cache={shoes.compact("DD1391-100"):{"model":"Nike Dunk Low","url":"https://example.org/p"}}
         r=shoe(model="Nike Dunk Low Retro")
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+        with patch.object(shoes,"_legacy_search_token",return_value="mock"):
             state=shoes.lookup_rows([r],{"shoe_lookup":{"cache":cache}},NOW,inv.safe_link)
             self.assertEqual(r["model"],"Nike Dunk Low Retro");self.assertEqual(r["lookup_url"],"https://example.org/p");self.assertEqual(state["count"],0)
 
@@ -225,7 +225,7 @@ class ProductLookupTests(unittest.TestCase):
         calls=[]
         def search(r,token):calls.append(r["model"]);return self.hits()
         q=self.quota()
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+        with patch.object(products,"_legacy_search_token",return_value="mock"):
             state=products.enrich_products([row],{},q,NOW,search,lambda u:None)
             self.assertEqual(q["count"],3);self.assertEqual(row["image_url"],"https://cdn.example/photo.jpg")
             self.assertIn("samsung.com",row["lookup_url"]);self.assertEqual(state["pending"],0)
@@ -243,7 +243,7 @@ class ProductLookupTests(unittest.TestCase):
         calls=[]
         def search(r,token):calls.append(r["model"]);return []
         q=self.quota(149)
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+        with patch.object(products,"_legacy_search_token",return_value="mock"):
             products.enrich_products([old,new],{},q,NOW,search,lambda u:None)
         self.assertEqual(calls,[new["model"],old["model"]]);self.assertEqual(q["count"],151)
     def test_spaced_model_codes(self):
@@ -260,7 +260,7 @@ class ProductLookupTests(unittest.TestCase):
         calls=[]
         def search(r,token):calls.append(r["model"]);return []
         q=self.quota()
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+        with patch.object(products,"_legacy_search_token",return_value="mock"):
             state=products.enrich_products([a,b],{},q,NOW,search,lambda u:None,per_run=1)
             state=products.enrich_products([a,b],{"product_lookup":state},q,NOW+dt.timedelta(minutes=15),search,lambda u:None,per_run=1)
             products.enrich_products([a,b],{"product_lookup":state},q,NOW+dt.timedelta(minutes=30),search,lambda u:None,per_run=1)
@@ -269,7 +269,7 @@ class ProductLookupTests(unittest.TestCase):
         row=tech(model="Samsung WW90T554DAE")
         q=self.quota()
         def fail(r,token):raise OSError("network")
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+        with patch.object(products,"_legacy_search_token",return_value="mock"):
             state=products.enrich_products([row],{},q,NOW,fail,lambda u:None)
             state2=products.enrich_products([row],{"product_lookup":state},q,NOW+dt.timedelta(minutes=15),fail,lambda u:None)
         self.assertEqual(q["count"],3);self.assertEqual(state2["result"],"cooldown")
@@ -278,7 +278,7 @@ class ProductLookupTests(unittest.TestCase):
         hit={"title":"Waterman Carene Marine Amber GT pen","link":"https://shop.example/pen","original":"https://cdn.example/pen.jpg"}
         self.assertIsNone(products.choose_image(row,[hit]))
         self.assertIsNone(products.choose_image(row,[{**hit,"title":"Other generic pen"}]))
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+        with patch.object(products,"_legacy_search_token",return_value="mock"):
             products.enrich_products([row],{},self.quota(),NOW,image_search_fn=lambda r,t:[hit])
         self.assertNotIn("image_url",row)
     def test_quantity_is_not_model_code(self):
@@ -303,7 +303,7 @@ class ProductLookupTests(unittest.TestCase):
     def test_existing_link_retained(self):
         row=tech(model="Samsung WW90T554DAE")
         row["links"]=["https://original.example/p"]
-        with patch.dict(os.environ,{"SERPAPI_KEY":"mock"}):
+        with patch.object(products,"_legacy_search_token",return_value="mock"):
             products.enrich_products([row],{},self.quota(),NOW,lambda r,t:self.hits(),lambda u:None)
         self.assertEqual(row["links"],["https://original.example/p"]);self.assertIn("image_url",row)
 
