@@ -356,6 +356,17 @@ button.primary{background:var(--highlight);color:var(--highlight-ink);border-col
 #category-sheet[data-picker="subcategory"] .category-section-label{position:sticky;top:-12px;background:var(--bg);z-index:1;padding:8px 4px;margin:9px 0 4px}
 #category-sheet[data-picker="subcategory"] .category-option[aria-pressed=true]{background:var(--tile);color:var(--gold)}
 </style>
+<style id="leltar-fresh-green-status">
+.status-panel .fresh-card.has-new{background:linear-gradient(135deg,#f3fbf5,#e6f4eb);border-color:#65a981;color:#17663a}
+.status-panel .fresh-card.has-new:before{background:#31955b}
+.status-panel .fresh-card.has-new #new-count{color:#17663a}
+.status-panel .fresh-card.has-new #fresh-note{color:#3b7550}
+.status-panel .fresh-card.has-new:has(.fresh-card-action:hover),.status-panel .fresh-card.has-new:has(.fresh-card-action:focus-visible){border-color:#21854b}
+:root[data-tone="dark"] .status-panel .fresh-card.has-new{background:linear-gradient(135deg,#18352a,#142a23);border-color:#438965;color:#95e4ad}
+:root[data-tone="dark"] .status-panel .fresh-card.has-new #new-count{color:#95e4ad}
+:root[data-tone="dark"] .status-panel .fresh-card.has-new #fresh-note{color:#a7cbb2}
+:root[data-tone="dark"] .status-panel .fresh-card.has-new:before{background:#70d394}
+</style>
 </head>
 <body>
 <header><div class="header-inner"><div class="brandbar"><div class="brandmark" aria-hidden="true"><img src="./leltar-icon-192.png" alt="" width="44" height="44"></div><div class="brandtext"><span class="eyebrow">Termékkatalógus</span><span class="brandsub">Tulajdonosi termékkezelő</span></div><button id="tone-toggle" class="button" type="button" aria-label="Világos vagy sötét megjelenés váltása"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg><span>Világos</span></button></div><h1>Termékkezelő</h1><a href="./" class="button" style="display:inline-flex;margin:.35rem 0 .65rem;text-decoration:none">‹ Vissza a katalógushoz</a><div id="owner-menu" hidden class="owner-toolbar"><button id="add" class="button primary">＋ Új termék</button><button id="manageCategories" class="button">Fő kategóriák kezelése</button><button id="archive-toggle" class="button" aria-pressed="false">Archívum</button><button id="reload" class="button">Frissítés</button><button id="accountSettings" class="button">Belépési adatok</button><button id="logout" class="button">Kijelentkezés</button><input id="archives" type="checkbox" hidden></div><p id="status" role="status"></p></div></header>
@@ -486,7 +497,8 @@ if(typeof document!=='undefined'){
    const selected=kind.value,types=[...new Set(data.map(x=>x.cat))].sort(collator.compare);
    count=data.filter(x=>x.new).length;
    byId('new-count').textContent=count?count+' új termék':'Nincs új termék';
-   byId('fresh-note').textContent='Koppints az új tételekhez';
+   byId('fresh-note').textContent=count?'Koppints az új tételekhez':'Jelenleg nincs újdonság';
+   byId('new-count').closest('.fresh-card').classList.toggle('has-new',count>0);
 
    categoryTypes=types;
    kind.replaceChildren();opt('','Minden kategória');
