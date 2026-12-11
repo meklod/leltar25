@@ -19,7 +19,7 @@ function allowed(raw:string,kind:"page"|"image",relative?:string):URL|null{
 }
 async function request(u:URL,kind:"page"|"image",limit:number,robots=false){
  let current=u;
- for(let i=0;i<4;i++){const r=await fetch(current,{redirect:"manual",signal:AbortSignal.timeout(6000),headers:{"User-Agent":bot,Accept:kind==="image"?"image/jpeg,image/png,image/webp,image/gif":"text/html,text/plain,application/xhtml+xml"}});
+ for(let i=0;i<4;i++){const r=await fetch(current,{redirect:"manual",signal:AbortSignal.timeout(6000),headers:{"User-Agent":bot,Accept:kind==="image"?"image/jpeg,image/png,image/webp,image/gif":"text/html,application/xhtml+xml,application/xml,text/xml,text/plain"}});
  if(r.status>=300&&r.status<400){const next=allowed(r.headers.get("location")||"",kind,current.href);await r.body?.cancel();if(!next||(!robots&&!(await permitted(next,kind))))return null;current=next;continue;}
  if(!r.ok||!r.body||Number(r.headers.get("content-length")||0)>limit){await r.body?.cancel();return {status:r.status,url:current,bytes:null,type:""};}
  const reader=r.body.getReader(),parts:Uint8Array[]=[];let size=0;
@@ -29,8 +29,9 @@ async function request(u:URL,kind:"page"|"image",limit:number,robots=false){
  }return null;
 }
 const robotCache=new Map<string,Promise<any>>();
+const robotTimes=new Map<string,number>();
 async function permitted(u:URL,kind:"page"|"image"){
- if(!robotCache.has(u.origin)){robotCache.set(u.origin,(async()=>{try{const url=new URL("/robots.txt",u.origin);const r=await request(url,kind,256000,true);if(r?.status===404||r?.status===410)return true;if(!r?.bytes)return false;return robotsParser(url.href,new TextDecoder().decode(r.bytes));}catch{return false;}})());}
+ if(!robotCache.has(u.origin)||Date.now()-(robotTimes.get(u.origin)||0)>300000){robotTimes.set(u.origin,Date.now());robotCache.set(u.origin,(async()=>{try{const url=new URL("/robots.txt",u.origin);const r=await request(url,kind,256000,true);if(r?.status===404||r?.status===410)return true;if(!r?.bytes)return false;return robotsParser(url.href,new TextDecoder().decode(r.bytes));}catch{return false;}})());}
  const rule=await robotCache.get(u.origin);return rule===true||(rule!==false&&rule.isAllowed(u.href,bot)!==false);
 }
 async function get(raw:string,kind:"page"|"image",relative?:string){
@@ -60,7 +61,12 @@ function descriptiveMatch(raw:string,values:unknown[]){
  if(tokens.some(t=>["szett","keszlet","bundle","set","csomag"].includes(t)&&!required.includes(t)))return false;
  return true;});
 }
-function searchTerms(raw:string){const tokens=descriptiveTokens(raw);const compact=tokens.slice(0,8).join(" ");return [...new Set([raw,compact])].filter(Boolean);}
+function searchTerms(raw:string){
+ const tokens=descriptiveTokens(raw),parts=raw.trim().split(/\s+/),compact=tokens.slice(0,8).join(" ");
+ const model=parts.find((t,i)=>i>0&&/^[a-z0-9][a-z0-9/-]{3,30}$/i.test(t)&&/[a-z]/i.test(t)&&/\d/.test(t));
+ const core=model?parts[0]+" "+model:tokens.slice(0,4).join(" ");
+ return [...new Set([raw,compact,core].map(t=>t.trim()).filter(t=>t.length>=5))];
+}
 function productMatch(id:string,raw:string,values:unknown[],brandFields:unknown[]=[]){
  if(namedParts(raw))return namedVariantMatch(raw,values);
  if(matches(id,values))return true;
@@ -121,13 +127,57 @@ function manufacturerPages(raw:string){
  }
  return ["https://www.siemens-home.bsh-group.com/de/de/product/"+code];
 }
-function searches(raw:string,links:string[]){const q=encodeURIComponent(raw),short=encodeURIComponent(searchTerms(raw).at(-1)||raw),result:string[]=[];const add=(url:string)=>{if(allowed(url,"page"))result.push(url);};const tokens=wordsOf(raw),brand=tokens[0];if(brand&&/^[a-z][a-z0-9-]{2,30}$/.test(brand)){add("https://www.lampak.hu/konyhai-eszkozok/?filter=on&par=gyarto%7C"+encodeURIComponent(brand)+"&sProd=1");}if(tokens.includes("damaszkuszi")){add("https://www.lampak.hu/damaszkuszi/?sort=low");add("https://www.lampak.hu/damaszkuszi/?filter=on&sProd=1");}const named=namedParts(raw);if(named){add("https://diablochairs.com/hu/irodai-szekek/"+named.brand.toLowerCase()+"-"+named.model.toLowerCase());add("https://diablochairs.com/hu/ergonomikus-szekek");}for(const link of links){const u=allowed(link,"page");if(!u)continue;const host=u.hostname;if(["mawaa.de","vovtrade.com"].includes(host))add(u.origin+"/search?q="+q+"&type=product");if(host==="grx.hu")add(u.origin+"/?s="+q+"&post_type=product");}add("https://grx.hu/?s="+q+"&post_type=product");add("https://geizhals.de/?fs="+q);add("https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q="+q);add("https://www.alza.hu/search.htm?exps="+short);add("https://www.arukereso.hu/CategorySearch.php?st="+q);return [...new Set(result)].slice(0,8);}
-async function searchPages(raw:string,id:string,links:string[],trace:string[]){
- const found=new Set<string>();const pages=await Promise.all(searches(raw,links).map(async url=>({url,r:await get(url,"page")})));
+function searchPlans(raw:string,links:string[],attempt=0){
+ const terms=searchTerms(raw),term=terms[attempt%Math.max(1,terms.length)]||raw,q=encodeURIComponent(term),out:string[]=[];
+ const add=(url:string)=>{const u=allowed(url,"page");if(u&&!out.includes(u.href))out.push(u.href);};
+ const named=namedParts(raw),tokens=wordsOf(raw),brand=tokens[0];
+ if(named){add("https://diablochairs.com/hu/irodai-szekek/"+named.brand.toLowerCase()+"-"+named.model.toLowerCase());add("https://diablochairs.com/hu/ergonomikus-szekek");}
+ if(tokens.some(t=>["damaszkuszi","séfkes","sefkes","kes","konyhai"].includes(t))){if(brand)add("https://www.lampak.hu/konyhai-eszkozok/?filter=on&par=gyarto%7C"+encodeURIComponent(brand)+"&sProd=1");if(tokens.includes("damaszkuszi"))add("https://www.lampak.hu/damaszkuszi/?sort=low");}
+ for(const link of links){
+ const u=allowed(link,"page");if(!u)continue;
+ if(["mawaa.de","vovtrade.com"].includes(u.hostname)||u.pathname.startsWith("/products/"))add(u.origin+"/search?q="+q+"&type=product");
+ if(u.hostname==="grx.hu"||u.pathname.startsWith("/shop/")||u.pathname.startsWith("/produkt/"))add(u.origin+"/?s="+q+"&post_type=product");
+ }
+ const generic=[
+ "https://grx.hu/?s="+q+"&post_type=product",
+ "https://geizhals.de/?fs="+q,
+ "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q="+q,
+ "https://www.alza.hu/search.htm?exps="+q,
+ "https://www.arukereso.hu/CategorySearch.php?st="+q,
+ "https://www.conrad.hu/hu/search.html?search="+q,
+ "https://www.emag.hu/search/"+q];
+ const shift=attempt%generic.length;
+ for(const u of [...generic.slice(shift),...generic.slice(0,shift)])add(u);
+ return {term,urls:out.slice(0,6)};
+}
+async function searchPages(raw:string,id:string,links:string[],trace:string[],attempt=0){
+ const plan=searchPlans(raw,links,attempt);trace.push("search strategy "+(attempt+1)+": "+plan.term.slice(0,100));
+ const found=new Set<string>();const pages=await Promise.all(plan.urls.map(async url=>({url,r:await get(url,"page")})));
  for(const {url,r} of pages){if(!r?.bytes||!r.type.includes("html")){trace.push("search unavailable: "+new URL(url).hostname+(r?" HTTP "+r.status:""));continue;}
  const $=cheerio.load(new TextDecoder().decode(r.bytes));$("a[href]").each((_i,a)=>{const href=$(a).attr("href")||"",u=allowed(href,"page",r.url.href);if(!u||u.href===r.url.href)return;let slug="";try{slug=decodeURIComponent(u.pathname)}catch{return;}if(/(?:^|\/)(?:search|suche|kereses|categorysearch\.php)(?:\/|$)/i.test(slug))return;
  if(productMatch(id,raw,[$(a).text(),$(a).attr("title"),$(a).find("img").attr("alt"),slug],[u.hostname.split(".").join(" ")]))found.add(u.href);});}
  trace.push("search product candidates: "+found.size);return [...found].slice(0,4);
+}
+// Free, bounded discovery in public product sitemaps of already approved sources.
+async function sitemapSearch(raw:string,id:string,links:string[],trace:string[],attempt:number){
+ const origins=[...new Set(links.map(x=>allowed(x,"page")?.origin).filter((x):x is string=>!!x))];
+ if(!origins.length)return [];
+ const offset=(Math.max(0,attempt-1)*2)%origins.length,selected=[...origins.slice(offset),...origins.slice(0,offset)].slice(0,2);
+ const hits=new Set<string>();
+ const scan=async(url:string,depth:number,origin:string)=>{
+ const r=await get(url,"page");if(!r?.bytes||r.url.origin!==origin)return;
+ const body=new TextDecoder().decode(r.bytes);if(!/<(?:\w+:)?(?:urlset|sitemapindex)\b/i.test(body))return;
+ const $=cheerio.load(body,{xmlMode:true});
+ const children:string[]=[];
+ $("loc").each((_i,el)=>{const u=allowed($(el).text().trim(),"page");if(!u||u.origin!==origin)return;
+ let slug="";try{slug=decodeURIComponent(u.pathname)}catch{return;}
+ if(/\.xml$/i.test(slug)){if(depth===0&&!/blog|article|post|image|video|news|category|collection/i.test(slug))children.push(u.href);return;}
+ if(productMatch(id,raw,[slug],[u.hostname.split(".").join(" ")]))hits.add(u.href);
+ });
+ if(depth===0&&!hits.size&&children.length){const ordered=children.sort((a,b)=>Number(/product/i.test(b))-Number(/product/i.test(a)));const k=Math.max(0,attempt-1)%ordered.length;await Promise.all([...ordered.slice(k),...ordered.slice(0,k)].slice(0,2).map(u=>scan(u,1,origin)));}
+ };
+ await Promise.all(selected.map(origin=>scan(origin+"/sitemap.xml",0,origin)));
+ trace.push("public sitemap candidates: "+hits.size);return [...hits].slice(0,3);
 }
 // Optional operator-controlled SearXNG. No commercial search API key required.
 function searchEndpoint(){try{const u=new URL(Deno.env.get("LELTAR25_SEARXNG_URL")||"");if(u.protocol!=="https:"||u.username||u.password||u.port||u.search||u.hash||!/(?:[a-z0-9-]+\.)+[a-z]{2,63}$/i.test(u.hostname))return null;u.pathname=u.pathname.replace(/\/+$/,"")+"/search";return u;}catch{return null;}}
@@ -165,18 +215,40 @@ async function webSearch(raw:string,id:string,trace:string[]){
 async function rpc(name:string,body:any){const r=await fetch(base+"/rest/v1/rpc/"+name,{method:"POST",headers:dbHeaders,body:JSON.stringify(body)});if(!r.ok)throw Error("RPC "+r.status);return r.json();}
 async function rows(){const all:any[]=[];for(let offset=0;;offset+=500){const r=await fetch(base+"/rest/v1/leltar25_products?select=id,product,updated_at,archived&archived=eq.false&sheet_present=eq.true&order=id&limit=500&offset="+offset,{headers:dbHeaders});if(!r.ok)throw Error("Catalog "+r.status);const batch=await r.json();all.push(...batch);if(batch.length<500)return all;}}
 function illustrative(p:any){return ["representative","generated"].includes(p.image_confidence);}
-function learnedLinks(p:any,all:any[]){const brand=String(p.model||"").trim().split(/\s+/)[0].toLowerCase();if(!/^[a-z][a-z0-9-]{2,}$/.test(brand))return [];const counts=new Map<string,number>();for(const row of all){const o=row.product;if(String(o.model||"").trim().split(/\s+/)[0].toLowerCase()!==brand||o.image_confidence!=="exact"||!o.image_source)continue;const u=allowed(o.image_source,"page");if(u)counts.set(u.origin,(counts.get(u.origin)||0)+1);}return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([origin])=>origin);}
+function learnedLinks(p:any,all:any[]){
+ const own=identity(p),brand=wordsOf(own?.raw||"")[0],cat=String(p.cat||"").trim().toLowerCase();
+ const ranked=new Map<string,{score:number,url:string}>();
+ for(const row of all){const o=row.product,other=identity(o);
+ if(!other||!o.image_url||!o.image_source||illustrative(o))continue;
+ const u=allowed(o.image_source,"page");if(!u)continue;
+ let slug="";try{slug=decodeURIComponent(u.pathname)}catch{continue;}
+ // Legacy images can teach a source only if their product identifier also appears in the source URL.
+ if(o.image_confidence!=="exact"&&!productMatch(other.id,other.raw,[slug],[u.hostname.split(".").join(" ")]))continue;
+ const sameBrand=!!brand&&wordsOf(other.raw)[0]===brand,sameCat=!!cat&&String(o.cat||"").trim().toLowerCase()===cat;
+ if(!sameBrand&&!sameCat)continue;
+ const old=ranked.get(u.origin),score=(sameBrand?8:0)+(sameCat?3:0);
+ ranked.set(u.origin,{score:(old?.score||0)+score,url:old?.url||u.href});
+ }
+ return [...ranked.values()].sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.url);
+}
 async function health(p:any){const u=allowed(p.image_url,"image");if(!u)return "unverified";try{if(!await permitted(u,"image"))return "unverified";const r=await request(u,"image",5000000);if(r?.status===404||r?.status===410)return "broken";if(!r?.bytes||!/^image\//i.test(r.type))return "unverified";const d=imageSize(r.bytes);return d.width&&d.height?"healthy":"unverified";}catch{return "unverified";}}
-async function find(row:any,all:any[],skipReuse=false,trace:string[]=[]){const p=row.product,id=identity(p);if(!id)return null;const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
+async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=0){const p=row.product,id=identity(p);if(!id)return null;const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
  if(!skipReuse)for(const other of same){const o=other.product;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){const exactLink=Array.isArray(p.links)&&p.links.includes(o.image_source);if(o.image_confidence!=="exact"&&!exactLink)continue;const verified=await validImage(image.href,source.href);if(verified)return {image_url:verified.url,image_source:source.href,image_confidence:"exact",image_method:"catalog-reuse",image_width:verified.width,image_height:verified.height,image_score:98};}}}
  const links=[...(Array.isArray(p.links)?p.links:[]),p.lookup_url,...same.flatMap(x=>Array.isArray(x.product.links)?x.product.links:[])].filter(x=>typeof x==="string");
  const direct=[...new Set([...links,...manufacturerPages(id.raw),...slugPages(id.raw)])].slice(0,6);
- const exact=await Promise.all(direct.map(u=>fromPage(u,id.id,trace,id.raw)));for(const result of exact)if(result)return result;
+ const exact=await Promise.all(direct.map(u=>fromPage(u,id.id,trace,id.raw)));
+ const bestExact=exact.filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0)||Math.min(1600,Math.min(b!.image_width,b!.image_height))-Math.min(1600,Math.min(a!.image_width,a!.image_height)))[0];if(bestExact)return bestExact;
  const learned=learnedLinks(p,all);if(learned.length)trace.push("learned sources: "+learned.length);
- const alternatives=(await searchPages(id.raw,id.id,[...links,...learned],trace)).filter(u=>!direct.includes(u));
+ const alternatives=(await searchPages(id.raw,id.id,[...links,...learned],trace,attempt)).filter(u=>!direct.includes(u));
  const hits=await Promise.all(alternatives.slice(0,3).map(u=>fromPage(u,id.id,trace,id.raw)));
  const usable=hits.filter(x=>x!==null);if(usable.length>1)trace.push("independently matched pages: "+usable.length);
- if(usable.length)return usable[0];
+ if(usable.length)return usable.sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0)||Math.min(1600,Math.min(b!.image_width,b!.image_height))-Math.min(1600,Math.min(a!.image_width,a!.image_height)))[0];
+ if(attempt>0){
+ const sitemapUrls=(await sitemapSearch(id.raw,id.id,[...learned,...links,...manufacturerPages(id.raw)],trace,attempt)).filter(u=>!direct.includes(u)&&!alternatives.includes(u));
+ const matches=await Promise.all(sitemapUrls.map(u=>fromPage(u,id.id,trace,id.raw)));
+ const best=matches.filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0))[0];
+ if(best)return {...best,image_method:"sitemap-search"};
+ }
  const webUrls=(await webSearch(id.raw,id.id,trace)).filter(u=>!direct.includes(u)&&!alternatives.includes(u));
  const webHits=await Promise.all(webUrls.slice(0,3).map(u=>fromPage(u,id.id,trace,id.raw)));
  const best=webHits.filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0))[0];
@@ -193,6 +265,7 @@ Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not al
  const upgrades=all.filter(x=>illustrative(x.product)&&identity(x.product));
  const checks=all.filter(x=>x.product.image_url&&!illustrative(x.product)&&allowed(x.product.image_url,"image"));const target=dry&&typeof body.test_id==="string"?all.find(x=>x.id===body.test_id):null;
  if(dry&&!target)return Response.json({status:"no_test_target",missing:missing.length});
+ if(dry&&body.plan_test===true&&target){const id=identity(target.product),learned=learnedLinks(target.product,all);return Response.json({status:"ok",learned_sources:learned,plans:id?[0,1,2].map(n=>searchPlans(id.raw,learned,n)):[]});}
  if(dry&&body.web_search_test===true&&target){const id=identity(target.product),trace:string[]=[];const urls=id?await webSearch(id.raw,id.id,trace):[];return Response.json({status:"ok",web_search_configured:!!searchEndpoint(),candidates:urls,trace});}
  const queue=await attempts();const candidates=await Promise.all([...missing,...upgrades.filter(x=>x.product.image_url),...checks].map(async row=>{const fp=await fingerprint(row.product),old=queue.get(row.id),same=old?.fingerprint===fp;const mode=!row.product.image_url?"missing":illustrative(row.product)?"upgrade":"health";return {row,fp,mode,count:same?old.attempts:0,due:same?Date.parse(old.next_attempt):0,previous:same?old.status:""};}));
  const priority={missing:0,upgrade:1,health:2};const ready=candidates.filter(x=>x.due<=Date.now()).sort((a,b)=>priority[a.mode as keyof typeof priority]-priority[b.mode as keyof typeof priority]||a.due-b.due||a.count-b.count||a.row.id.localeCompare(b.row.id));
@@ -201,7 +274,7 @@ Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not al
  let result:any=null,status="not_found",n=count+1;
  if(mode==="health"){status=await health(row.product);trace.push("health: "+status);n=status==="broken"?(previous==="broken"?count+1:1):0;
  if(status==="broken"&&previous==="broken"&&count>=1&&identity(row.product)){result=await find(row,all,true,trace);if(result?.image_url===row.product.image_url||Number(result?.image_score||0)<98)result=null;}}
- else {result=await find(row,all,mode==="upgrade"||(dry&&body.skip_reuse===true),trace);if(mode==="upgrade"&&Number(result?.image_score||0)<98){trace.push("replacement below strict threshold");result=null;}}
+ else {result=await find(row,all,mode==="upgrade"||(dry&&body.skip_reuse===true),trace,dry?Math.min(5,Math.max(0,Number(body.test_attempt)||0)):count);if(mode==="upgrade"&&Number(result?.image_score||0)<98){trace.push("replacement below strict threshold");result=null;}}
  const saved=!!result&&!dry&&await save(row,result);if(result)status=saved?"saved":"changed";
  if(!dry)await record(row.id,fp,n,status,trace,mode);
  results.push({id:row.id,mode,status,found:!!result,saved,...(dry?{trace,method:result?.image_method,...(result?{image:result.image_url,source:result.image_source,width:result.image_width,height:result.image_height,score:result.image_score}:{})}:{})});
