@@ -706,8 +706,7 @@ if(typeof document!=='undefined'){
      useSnapshot(await fetchSupabaseCatalogue());
      setSyncStatus(liveConnected?'Supabase Realtime · élő':'Supabase · naprakész');
    }catch(e){setSyncStatus(online?'nem sikerült ellenőrizni · mentett katalógus':'offline · mentett katalógus')}
-   if(healthSheet.open)await refreshSheetHealth();
-   finally{syncBusy=false;healthRefresh.disabled=false;renderHealth();if(refreshQueued){refreshQueued=false;liveRefresh()}}
+   try{if(healthSheet.open)await refreshSheetHealth()}finally{syncBusy=false;healthRefresh.disabled=false;renderHealth();if(refreshQueued){refreshQueued=false;liveRefresh()}}
  }
  healthOpen.addEventListener('click',()=>{
    if(healthSheet.open)return;

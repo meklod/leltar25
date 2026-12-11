@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='leltar25-pwa-v42';
+const CACHE='leltar25-pwa-v421';
 const base=self.registration.scope;
 const app=new URL('index.html',base).href;
 const assets=['manifest.webmanifest','leltar-icon-192.png','leltar-icon-512.png','leltar-icon-180.png'].map(x=>new URL(x,base).href);
