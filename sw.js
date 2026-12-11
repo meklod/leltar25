@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='leltar25-pwa-v421';
+const CACHE='leltar25-pwa-v422';
 const base=self.registration.scope;
 const app=new URL('index.html',base).href;
 const assets=['manifest.webmanifest','leltar-icon-192.png','leltar-icon-512.png','leltar-icon-180.png'].map(x=>new URL(x,base).href);
@@ -32,6 +32,9 @@ self.addEventListener('fetch',e=>{
  }
  if(dataFiles.includes(path)){
   e.respondWith((async()=>{const c=await caches.open(CACHE);try{const response=await fetch(r,{cache:'no-store'});if(!response.ok)throw Error('Data unavailable');await cacheJSON(path,response,c);return (await c.match(path))||response}catch(err){return (await c.match(path))||new Response('{}',{status:503,headers:{'Content-Type':'application/json'}})}})());return;
+ }
+ if(u.pathname.startsWith(new URL('assets/previews/',base).pathname)){
+  e.respondWith((async()=>{const c=await caches.open(CACHE),saved=await c.match(r);if(saved)return saved;const response=await fetch(r);if(response.ok)await c.put(r,response.clone()).catch(()=>{});return response})());return;
  }
  if(assets.includes(path)){e.respondWith((async()=>{const c=await caches.open(CACHE);try{const response=await fetch(r);if(response.ok)await c.put(path,response.clone());return response}catch(err){return (await c.match(path))||Response.error()}})())}
 });
