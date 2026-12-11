@@ -51,7 +51,7 @@ async function searchPages(raw:string,id:string){const found=new Set<string>();f
 async function rpc(name:string,body:any){const r=await fetch(base+"/rest/v1/rpc/"+name,{method:"POST",headers:dbHeaders,body:JSON.stringify(body)});if(!r.ok)throw Error("RPC "+r.status);return r.json();}
 async function rows(){const r=await fetch(base+"/rest/v1/leltar25_products?select=id,product,updated_at,archived&archived=eq.false&order=id&limit=1000",{headers:dbHeaders});if(!r.ok)throw Error("Catalog "+r.status);return await r.json() as any[];}
 async function find(row:any,all:any[]){const p=row.product,id=identity(p);if(!id)return null;const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
- for(const other of same){const o=other.product;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const result=await fromPage(o.image_source,id.id);if(result)return result;}}
+ for(const other of same){const o=other.product;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){return {image_url:image.href,image_source:source.href,image_confidence:o.image_confidence||"exact",image_method:"catalog-reuse"};}}}
  const links=[...(Array.isArray(p.links)?p.links:[]),p.lookup_url,...same.flatMap(x=>Array.isArray(x.product.links)?x.product.links:[])].filter(x=>typeof x==="string");
  for(const u of [...new Set(links)].slice(0,3)){const result=await fromPage(u,id.id);if(result)return result;}
  for(const u of await searchPages(id.raw,id.id)){const result=await fromPage(u,id.id);if(result)return result;}return null;
