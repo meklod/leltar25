@@ -614,11 +614,12 @@ if(typeof document!=='undefined'){
    line('Legutóbbi sikeres leltárszinkron',displayTime(lastSync),delayed?'warn':'ok');
    line('Adatfrissítés',syncNote,delayed?'warn':'');
    line('Supabase adatbázis','Sivatagi12 · közvetlen felhőkapcsolat');
+   line('Élő szinkron',liveConnected?'Kapcsolódva · eseményvezérelt':navigator.onLine?'Újracsatlakozás / tartalék lekérdezés':'Offline',liveConnected?'ok':'warn');
    line('Google-táblázat','Korábbi forrás · csak biztonsági mentés');
    line('Helyi mentés',localSaved===true?'Sikeres':localSaved===false?'Nem elérhető – böngésző korlátozza':'Nincs még igazolva',localSaved===true?'ok':'warn');
    line('Termékképek',data.filter(x=>safeExternal(x.image_url)).length+' / '+data.length+' azonosított képhivatkozás');
    line('Kép vagy link nélkül',String(data.filter(x=>!x.image_url||(!x.links.length&&!x.lookup_url)).length)+' termék');
-   line('Alkalmazás verziója','LELTÁR25 · 4.0 Supabase');
+   line('Alkalmazás verziója','LELTÁR25 · 4.1 Supabase Realtime');
    healthList.append(g);
  }
  function setSyncStatus(note=''){
@@ -655,6 +656,44 @@ if(typeof document!=='undefined'){
    if(online){try{const result=accept(await getJSON(primary));if(result!==false)return result}catch(e){}}
    return accept(await getJSON(backup,online?10000:3000));
  }
+ let liveConnected=false,liveSocket=null,liveRetry=null,liveHeartbeat=null,liveJoinTimeout=null,liveLastHeartbeat=0,liveRef=0,refreshQueued=false,liveDelay=1000;
+ const LIVE_ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFpc3FydXZwcGp5anNrZnltbGlmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MzkwNTEsImV4cCI6MjExMjUxNTA1MX0.cEG7wp6fYgdjeYFp9UXyM20DXXxZIJX4HaccfVsmLDw";
+ function clearLiveTimers(){clearInterval(liveHeartbeat);clearTimeout(liveJoinTimeout);liveHeartbeat=null;liveJoinTimeout=null;}
+ function liveRefresh(){if(syncBusy){refreshQueued=true;return;}checkInventory(true);}
+ function scheduleLive(){if(liveRetry||!navigator.onLine)return;liveRetry=setTimeout(()=>{liveRetry=null;connectLive()},liveDelay);liveDelay=Math.min(liveDelay*2,30000);}
+ function connectLive(){
+   if(!navigator.onLine||document.hidden||liveSocket)return;
+   const endpoint=SB_URL.replace(/^https:/,'wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(LIVE_ANON)+'&vsn=1.0.0';
+   let ws;try{ws=new WebSocket(endpoint)}catch(e){scheduleLive();return;}
+   liveSocket=ws;
+   const topic='realtime:leltar25-revision';
+   let joinRef=null;
+   function send(topic,event,payload,ref){ws.send(JSON.stringify({topic,event,payload,ref,join_ref:topic==='phoenix'?null:joinRef}));}
+   function disconnected(){
+     if(liveSocket!==ws)return;
+     liveSocket=null;liveConnected=false;clearLiveTimers();try{ws.close()}catch(e){}
+     setSyncStatus('Supabase · újracsatlakozás');scheduleLive();
+   }
+   liveJoinTimeout=setTimeout(disconnected,12000);
+   ws.onopen=()=>{
+     joinRef=String(++liveRef);
+     send(topic,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:''},postgres_changes:[{event:'UPDATE',schema:'public',table:'leltar25_revision'}],private:false},access_token:LIVE_ANON},joinRef);
+     liveLastHeartbeat=Date.now();
+     liveHeartbeat=setInterval(()=>{if(ws.readyState!==WebSocket.OPEN||Date.now()-liveLastHeartbeat>55000){disconnected();return}send('phoenix','heartbeat',{},String(++liveRef))},25000);
+   };
+   ws.onmessage=e=>{
+     let m;try{m=JSON.parse(e.data)}catch(err){return}
+     if(m.topic==='phoenix'&&m.event==='phx_reply'){liveLastHeartbeat=Date.now();return}
+     if(m.topic!==topic)return;
+     if(m.event==='phx_reply'&&m.ref===joinRef){
+       if(m.payload?.status!=='ok'||!Array.isArray(m.payload?.response?.postgres_changes)||!m.payload.response.postgres_changes.some(x=>x.table==='leltar25_revision')){disconnected();return;}
+       clearTimeout(liveJoinTimeout);liveConnected=true;liveDelay=1000;liveRefresh();renderHealth();return;
+     }
+     if(m.event==='postgres_changes'){liveRefresh();return}
+     if(m.event==='phx_error'||m.event==='phx_close'||(m.event==='system'&&m.payload?.status==='error'))disconnected();
+   };
+   ws.onerror=disconnected;ws.onclose=disconnected;
+ }
  async function checkInventory(force=false){
    expireNew();
    if(syncBusy||(!force&&document.hidden)||(!force&&Date.now()-lastTry<5000))return;
@@ -663,10 +702,10 @@ if(typeof document!=='undefined'){
    try{
      if(!online)throw Error('Offline');
      useSnapshot(await fetchSupabaseCatalogue());
-     setSyncStatus('Supabase · naprakész');
+     setSyncStatus(liveConnected?'Supabase Realtime · élő':'Supabase · naprakész');
    }catch(e){setSyncStatus(online?'nem sikerült ellenőrizni · mentett katalógus':'offline · mentett katalógus')}
    try{}catch(e){}
-   finally{syncBusy=false;healthRefresh.disabled=false;renderHealth()}
+   finally{syncBusy=false;healthRefresh.disabled=false;renderHealth();if(refreshQueued){refreshQueued=false;liveRefresh()}}
  }
  healthOpen.addEventListener('click',()=>{
    if(healthSheet.open)return;
@@ -683,12 +722,14 @@ if(typeof document!=='undefined'){
  healthSheet.addEventListener('cancel',e=>{e.preventDefault();closeHealth()});
  healthSheet.addEventListener('close',releaseHealth);
  healthRefresh.addEventListener('click',()=>checkInventory(true));
- window.addEventListener('online',()=>checkInventory(true));
- window.addEventListener('offline',()=>{setSyncStatus('offline · mentett katalógus');expireNew()});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkInventory()});
- window.addEventListener('pageshow',()=>checkInventory());
- setInterval(()=>checkInventory(),15000);
- checkInventory();
+ window.addEventListener('online',()=>{connectLive();liveRefresh()});
+ window.addEventListener('offline',()=>{liveConnected=false;const s=liveSocket;liveSocket=null;clearLiveTimers();clearTimeout(liveRetry);liveRetry=null;if(s)s.close();setSyncStatus('offline · mentett katalógus');expireNew()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){connectLive();liveRefresh()}});
+ window.addEventListener('pageshow',()=>{connectLive();liveRefresh()});
+ // No scheduled catalogue downloads when realtime is connected.
+ // If live notifications are unavailable, recover through Supabase only.
+ setInterval(()=>{expireNew();if(!liveConnected&&!document.hidden&&navigator.onLine){connectLive();checkInventory()}},30000);
+ connectLive();checkInventory(true);
 
 }
 </script>
