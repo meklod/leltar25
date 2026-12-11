@@ -394,12 +394,51 @@ const categoryExact=new Map(defaultCategoryGroups.flatMap(g=>g.exact.map(t=>[nor
 const rulePriority=['shoes','sport','kids','kitchen','garden','large','lighting','tools','electronics','home'];
 const categoryRules=rulePriority.map(id=>[id,new RegExp(defaultCategoryGroups.find(g=>g.id===id).pattern,'i')]);
 function isPhoneType(value){return /\b(?:iphone|mobiltelefon\w*|okostelefon\w*|smartphone\w*|telefon\w*|galaxy\s+(?:s|a|m|z|f)\s*\d\w*|galaxy\s+(?:fold|flip)|(?:google\s+)?pixel\s+\d\w*|redmi(?:\s+note)?\s+\d\w*|poco\s+[xfm]\d\w*|oneplus\s+\d\w*|huawei\s+(?:p|mate)\s*\d\w*|(?:motorola\s+)?moto\s+g\s*\d\w*|motorola\s+edge)\b/.test(normalize(value))}
+const standardCategoryRules=[
+ ['Telefontartozékok','electronics',/\b(?:telefontok\w*|telefontarto\w*|mobiltelefon tok|iphone tok|kijelzovedo\w*|uvegfolia\w*)\b/],
+ ['Tabletek','electronics',/\b(?:ipad|tablet\w*|galaxy tab|redmi pad|surface pro)\b/],
+ ['Fülhallgatók','electronics',/\b(?:airpods|galaxy buds|fulhallgato\w*|fejhallgato\w*|headset\w*|earbuds)\b/],
+ ['Okosórák','electronics',/\b(?:apple watch|galaxy watch|okosora\w*|smartwatch\w*)\b/],
+ ['Mobiltelefonok','electronics',/\b(?:iphone|mobiltelefon\w*|okostelefon\w*|smartphone\w*|telefon\w*|galaxy\s+(?:s|a|m|z|f)\s*\d\w*|galaxy\s+(?:fold|flip)|(?:google\s+)?pixel\s+\d\w*|redmi(?:\s+note)?\s+\d\w*|poco\s+[xfm]\d\w*|oneplus\s+\d\w*|huawei\s+(?:p|mate)\s*\d\w*|(?:motorola\s+)?moto\s+g\s*\d\w*|motorola\s+edge)\b/],
+ ['Laptopok','electronics',/\b(?:macbook|laptop\w*|notebook\w*|thinkpad|ideapad|vivobook|zenbook|elitebook|probook|chromebook|pavilion laptop|inspiron|latitude)\b/],
+ ['Televíziók','electronics',/\b(?:tv|smart tv|televizio\w*|oled|qled|neo qled)\b/],
+ ['Monitorok','electronics',/\b(?:monitor\w*|odyssey g[5-9]|ultragear)\b/],
+ ['Játékkonzolok','electronics',/\b(?:playstation|ps[345]|xbox|nintendo switch|steam deck|jatekkonzol\w*)\b/],
+ ['Hangszórók','electronics',/\b(?:hangszoro\w*|jbl (?:flip|charge|boombox|partybox)|bluetooth speaker)\b/],
+ ['Nyomtatók','electronics',/\b(?:nyomtato\w*|printer\w*|laserjet|deskjet|ecotank|pixma)\b/],
+ ['Billentyűzetek','electronics',/\b(?:billentyuzet\w*|keyboard\w*)\b/],
+ ['Fényképezőgépek','electronics',/\b(?:fenykepezogep\w*|digitalis kamera|canon eos|nikon z\s*\d|sony alpha|fujifilm x)\b/],
+ ['Videokártyák','electronics',/\b(?:videokartya\w*|grafikus kartya|geforce|rtx\s*\d{4}|radeon|rx\s*\d{4})\b/],
+ ['Számítógépek','electronics',/\b(?:asztali pc|szamitogep\w*|desktop pc|gaming pc|mac mini|imac)\b/],
+ ['Porszívók','home',/\b(?:porszivo\w*|robotporszivo\w*|roborock|roomba|dyson v\d+)\b/],
+ ['Kávéfőző','kitchen',/\b(?:kavefozo\w*|kavegep\w*|nespresso|dolce gusto|espressogep)\b/],
+ ['Airfryerek','kitchen',/\b(?:air\s?fryer\w*|forrolevegos suto)\b/],
+ ['Mosó-szárítógépek','large',/\b(?:moso szaritogep\w*|mososzaritogep\w*)\b/],
+ ['Mosogatógépek','large',/\bmosogatogep\w*/],
+ ['Mosógépek','large',/\bmosogep\w*/],
+ ['Szárítógépek','large',/\bszaritogep\w*/],
+ ['Hűtők','large',/\b(?:hutogep\w*|hutoszekreny\w*|kombinalt huto\w*|huto)\b/],
+ ['Fagyasztók','large',/\bfagyaszto\w*/],
+ ['Vízforralók','kitchen',/\bvizforralo\w*/],
+ ['Kenyérpirító','kitchen',/\bkenyerpirito\w*/],
+ ['Turmixgép/smoothie','kitchen',/\b(?:turmixgep\w*|smoothie|blender)\b/],
+ ['Munkavédelmi cipők','shoes',/\b(?:munkavedelmi|munkacipo|vedocipo|safety shoe)\b/],
+ ['Cipők','shoes',/\b(?:\w*cipo\w*|sneaker\w*|bakancs\w*|papucs\w*|szandal\w*|nike (?:air|max|dunk|pegasus|jordan)|adidas (?:samba|gazelle|ultraboost)|air jordan)\b/],
+ ['Szerszámok','tools',/\b(?:csavarozogep\w*|furogep\w*|akkus furo|sarokcsiszolo\w*|utvefuro\w*|csavarbehajto\w*|szerszam\w*|lancfuresz\w*)\b/],
+ ['Fűnyírók','garden',/\bfunyiro\w*/],
+ ['Kerékpárok','sport',/\b(?:kerekpar\w*|bicikli\w*|e bike)\b/],
+ ['Futópad','sport',/\bfutopad\w*/],
+ ['Játékok','kids',/\b(?:lego|jatek\w*|babajatek\w*)\b/]
+];
+function standardCategory(value){const key=normalize(value);return standardCategoryRules.find(([label])=>normalize(label)===key)||standardCategoryRules.find(([,id,rx])=>rx.test(key));}
 function mainCategory(type){
   const key=normalize(type),exact=categoryExact.get(key);
   if(Object.hasOwn(categoryAssignments,key))return categoryAssignments[key];
   if(exact)return exact;
-  if(isPhoneType(type))return 'electronics';
   const named=categoryGroups.find(g=>normalize(g.label)===key);if(named)return named.id;
+  if(/szamitogep(?:es)? szek|gamer szek|hajszarito|hajformazo/.test(key))return 'home';
+  const standard=standardCategory(type);if(standard)return standard[1];
+  if(isPhoneType(type))return 'electronics';
   if(/\b(?:tv|oled|qled|vr)\b|televizio|monitor|hangprojektor|playstation|xbox|nintendo/.test(key))return 'electronics';
   if(/szamitogep(?:es)? szek|gamer szek|hajszarito|hajformazo/.test(key))return 'home';
   return categoryRules.find(([id,rule])=>rule.test(key))?.[0]||'other';
@@ -418,6 +457,7 @@ function filterProducts(items,query='',type='',fresh=false,order='category'){
   });
 }
 function archiveNewestFirst(a,b){return (Date.parse(b.archived_at)||0)-(Date.parse(a.archived_at)||0)||String(a.id).localeCompare(String(b.id))}
+function splitNewest(items){const recent=[],older=[];for(const x of items)(x.new?recent:older).push(x);const time=x=>Date.parse(x.new_since||'')||Date.parse(x.created_at||'')||0;recent.sort((a,b)=>time(b)-time(a)||(Number(b.row)||0)-(Number(a.row)||0)||String(a.id||'').localeCompare(String(b.id||'')));return {recent,older};}
 function safeExternal(raw){
   try{const u=new URL(String(raw));return /^https?:$/.test(u.protocol)&&!u.username&&!u.password?u.href:null}catch{return null}
 }
@@ -682,8 +722,14 @@ if(typeof document!=='undefined'){
    if(searching)byId('results-heading').textContent=$('archives').checked?'Archívum · keresési találatok':'Keresési találatok';
    out.replaceChildren();
    if(!items.length){out.append(node('p','empty',fresh&&!count?'Ebben a pillanatképben nincs új termék.':'Nincs találat. Próbálj rövidebb keresőkifejezést vagy másik terméktípust.'));return}
-   if(archive||sort.value!=='category'){const c=node('div','cards');items.forEach((r,j)=>c.append(card(r,j)));out.append(c);return}
-   const group=new Map();items.forEach(x=>{if(!group.has(x.cat))group.set(x.cat,[]);group.get(x.cat).push(x)});
+   let rest=items;
+   if(!archive&&!fresh&&!kind.value){
+     const {recent,older}=splitNewest(items);rest=older;
+     if(recent.length){const s=node('section','group newest-products'),h=node('div','group-head'),c=node('div','cards');h.append(node('h3','','Új termékek'),node('span','group-count',recent.length+' tétel'));recent.forEach((r,j)=>c.append(card(r,j)));s.append(h,c);out.append(s);}
+   }
+   if(!rest.length)return;
+   if(archive||sort.value!=='category'){const c=node('div','cards');rest.forEach((r,j)=>c.append(card(r,j)));out.append(c);return}
+   const group=new Map();rest.forEach(x=>{if(!group.has(x.cat))group.set(x.cat,[]);group.get(x.cat).push(x)});
    for(const [key,rows] of group){const s=node('section','group'),h=node('div','group-head'),c=node('div','cards');h.append(node('h3','',key),node('span','group-count',rows.length+' tétel'));rows.forEach((r,j)=>c.append(card(r,j)));s.append(h,c);out.append(s)}
  }
  const filterSheet=byId('filter-sheet'),filterOpen=byId('filter-open');
@@ -774,24 +820,26 @@ async function load(){const all=[];for(let offset=0;;offset+=500){const page=awa
 
 let configVersion=0,manualMainGroup=false;
 function syncOwnerView(){
- const archive=$('archives').checked,now=Date.now();data=rows.filter(r=>(!!r.archived||r.sheet_present===false)===archive).map(r=>{const p=r.product;const stamp=Date.parse(p.new_since||r.created_at||'');return {...p,id:r.id,archived_at:r.archived_at,links:Array.isArray(p.links)?p.links:[],new:!archive&&!!p.new&&Number.isFinite(stamp)&&now>=stamp&&now-stamp<86400000,model:p.model||(p.cat==='Cipők'&&Object.hasOwn(shoeNamesBySku,p.title)?shoeNamesBySku[p.title]:'')}});
+ const archive=$('archives').checked,now=Date.now();data=rows.filter(r=>(!!r.archived||r.sheet_present===false)===archive).map(r=>{const p=r.product;const stamp=Date.parse(p.new_since||r.created_at||'');return {...p,id:r.id,archived_at:r.archived_at,created_at:r.created_at,links:Array.isArray(p.links)?p.links:[],new:!archive&&!!p.new&&Number.isFinite(stamp)&&now>=stamp&&now-stamp<86400000,model:p.model||(p.cat==='Cipők'&&Object.hasOwn(shoeNamesBySku,p.title)?shoeNamesBySku[p.title]:'')}});
  desktopSignature='';rebuildFilters();render();if(archive){$('full-count').textContent=data.length+' archivált termék';$('results-heading').textContent='Archívum'}
 }
 function ownerActions(x){const r=rows.find(r=>r.id===x.id);const buttons=el('div',undefined,'owner-card-actions');if(!r)return buttons;const edit=el('button','Szerkesztés','button');edit.onclick=()=>openEditor(r);const p=r.product;const del=el('button',(r.archived||r.sheet_present===false)?'Visszaállítás':'Törlés','danger');del.onclick=()=>{const restore=r.archived||r.sheet_present===false;if(!confirm((restore?'Visszaállítod? ':'Archiválod a terméket? ')+(p.model||p.title)+(r.sheet_present===false?'\nA táblázatból hiányzó tétel ismét látható lesz, az import nem archiválja újra, amíg a táblázatból hiányzik.':'')))return;run(async()=>{await update(r.id,restore?{archived:false,...(r.sheet_present===false?{sheet_present:true,manual_restore:true}:{})}:{archived:true,manual_restore:false});await load();msg(restore?'Visszaállítva.':'Archiválva. A vásárlók már nem látják.')})};del.classList.add('button');buttons.append(edit,del);if(r.archived||r.sheet_present===false){const purge=purgeButton(r);purge.classList.add('button');buttons.append(purge)}return buttons}
 function optionsForGroups(select,includeNew=false){select.replaceChildren();for(const g of categoryGroups){const o=el('option',g.label);o.value=g.id;select.append(o)}if(includeNew){const o=el('option','＋ Új fő kategória');o.value='__new';select.append(o)}}
 function knownCategory(type){const key=normalize(type);return Object.hasOwn(categoryAssignments,key)||categoryExact.has(key)||mainCategory(type)!=='other'||categoryGroups.some(g=>normalize(g.label)===key)}
 function suggestedMainName(type){return /git[aá]r|zongora|heged[uű]|dobk[eé]szlet|hangszer|szintetiz[aá]tor/i.test(type)?'Hangszerek':type.trim()}
-function refreshEditorGroup(allowNew){
- const sel=$('main-group'),cat=categoryField.value.trim();optionsForGroups(sel,true);
- let target=mainCategory(cat);if(allowNew&&cat&&!knownCategory(cat)){const name=suggestedMainName(cat);const match=categoryGroups.find(g=>normalize(g.label)===normalize(name));target=match?.id||'__new';$('new-main-name').value=name}
- sel.value=target;$('new-main-wrap').hidden=target!=='__new';$('new-main-name').required=target==='__new';
+function refreshEditorGroup(){
+ const sel=$('main-group'),cat=categoryField.value.trim(),f=$('editor'),title=f.elements.title.value,model=f.elements.model.value;
+ optionsForGroups(sel,true);
+ let target=mainCategory(cat);
+ if(!cat||!knownCategory(cat)){const byTitle=mainCategory(title),byModel=mainCategory(model);target=byTitle!=='other'?byTitle:byModel!=='other'?byModel:'other';}
+ sel.value=target;$('new-main-wrap').hidden=true;$('new-main-name').required=false;$('new-main-name').value='';
 }
 $('main-group').onchange=()=>{manualMainGroup=true;const isNew=$('main-group').value==='__new';$('new-main-wrap').hidden=!isNew;$('new-main-name').required=isNew;if(isNew&&!$('new-main-name').value)$('new-main-name').value=suggestedMainName(categoryField.value)};
 function cloneConfig(){return JSON.parse(JSON.stringify(categoryConfig))}
 function validateGroupName(name,except=''){if(!name||name.length>120)throw Error('A fő kategória neve 1–120 karakter lehet.');if(categoryGroups.some(g=>g.id!==except&&normalize(g.label)===normalize(name)))throw Error('Már létezik ilyen fő kategória.')}
 function addGroup(cfg,label){validateGroupName(label);const id='custom-'+crypto.randomUUID();cfg.groups.push({id,label});return id}
 async function saveConfig(cfg){const result=await api('/rest/v1/leltar25_category_config?id=eq.1&version=eq.'+configVersion,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({config:cfg,version:configVersion+1})});if(!Array.isArray(result)||result.length!==1)throw Error('A kategóriák közben változtak. Frissíts, majd próbáld újra.');configVersion=Number(result[0].version);applyCategoryConfig(result[0].config);desktopSignature='';}
-async function saveEditorCategory(cat){const cfg=cloneConfig(),key=normalize(cat);let id=$('main-group').value;if(id==='__new')id=addGroup(cfg,$('new-main-name').value.trim());if(!categoryGroups.some(g=>g.id===id)&&!cfg.groups.some(g=>g.id===id))throw Error('Érvénytelen fő kategória.');const previous=mainCategory(cat);if(previous!==id&&rows.some(r=>normalize(r.product.cat)===key)&&!confirm('Az egész „'+cat+'” alkategória átkerül az új fő kategóriába. Folytatod?'))throw Error('A kategóriaváltás megszakítva.');if(previous!==id||!knownCategory(cat)){cfg.assignments[key]=id;await saveConfig(cfg)}}
+async function saveEditorCategory(cat){const cfg=cloneConfig(),key=normalize(cat);let id=$('main-group').value;if(id==='__new'){if(!manualMainGroup)throw Error('Új fő kategóriát csak kézi választással lehet létrehozni.');id=addGroup(cfg,$('new-main-name').value.trim())}if(!categoryGroups.some(g=>g.id===id)&&!cfg.groups.some(g=>g.id===id))throw Error('Érvénytelen fő kategória.');const previous=mainCategory(cat);if(previous!==id&&rows.some(r=>normalize(r.product.cat)===key)&&!confirm('Az egész „'+cat+'” alkategória átkerül az új fő kategóriába. Folytatod?'))throw Error('A kategóriaváltás megszakítva.');if(previous!==id){cfg.assignments[key]=id;await saveConfig(cfg)}}
 function renderCategoryManager(){const list=$('categoryManageList');list.replaceChildren();for(const g of categoryGroups){const line=el('div',undefined,'owner-category-edit'),input=el('input');input.value=g.label;input.maxLength=120;input.setAttribute('aria-label',g.label+' új neve');const save=el('button','Átnevezés','button');save.type='button';save.onclick=()=>run(async()=>{const name=input.value.trim();validateGroupName(name,g.id);if(name===g.label)return;const cfg=cloneConfig();cfg.groups=cfg.groups.filter(x=>x.id!==g.id);cfg.groups.push({id:g.id,label:name});await saveConfig(cfg);syncOwnerView();renderCategoryManager();$('categoryManageStatus').textContent='Kategória átnevezve.'});line.append(input,save);list.append(line)}const type=$('moveType');type.replaceChildren();for(const cat of [...new Set(rows.map(r=>r.product.cat))].sort(collator.compare)){const o=el('option',cat);o.value=cat;type.append(o)}optionsForGroups($('moveGroup'));if(type.value)$('moveGroup').value=mainCategory(type.value)}
 $('manageCategories').onclick=()=>{renderCategoryManager();$('categoryManageStatus').textContent='';$('categoryManager').showModal()};
 $('categoryManagerClose').onclick=()=>$('categoryManager').close();
@@ -863,7 +911,7 @@ function suggestCategory(title, products){
  const words=new Set(name.split(/[^a-z0-9]+/));
  const cats=[...new Set(products.map(r=>r.product.cat).filter(Boolean))];
  const existing=value=>cats.find(c=>categoryKey(c)===categoryKey(value));
- if(isPhoneType(title))return existing('Mobiltelefonok')||existing('Telefonok')||'Mobiltelefonok';
+ const standard=standardCategory(title);if(standard)return existing(standard[0])||standard[0];
  const exact=existing(name);if(exact)return exact;
  const aliases=[
   ['Munkavédelmi cipők',/\b(munkavedelmi|munkacipo|vedocipo|biztonsagi cipo|safety shoe)/],
@@ -884,7 +932,7 @@ function suggestCategory(title, products){
   ['Vasalók',/\bvasalo/],['Napvitorlák',/\bnapvitorla/],
   ['Irodai székek',/\birodai szek/],['LED fényfüzérek',/\b(?:led )?fenyfuzer/]
  ];
- for(const [category,rx] of aliases){const hit=existing(category);if(hit&&rx.test(name))return hit;}
+ for(const [category,rx] of aliases){if(rx.test(name))return existing(category)||category;}
  const candidates=new Map();
  for(const {product:p} of products){
    if(!p.cat)continue;
@@ -902,9 +950,10 @@ let manualCategory=false;
 const categoryField=$('editor').elements.cat;
 categoryField.addEventListener('input',()=>{manualCategory=!!categoryField.value.trim();if(!manualMainGroup)refreshEditorGroup(!editing)});
 function fillCategory(){
- if(!editing&&!manualCategory)categoryField.value=suggestCategory($('editor').elements.title.value,rows);if(!editing&&!manualMainGroup)refreshEditorGroup(true);
+ if(!editing&&!manualCategory){const f=$('editor'),title=f.elements.title.value,model=f.elements.model.value;categoryField.value=suggestCategory(title+' '+model,rows).trim()||title.trim();}if(!manualMainGroup)refreshEditorGroup();
 }
 $('editor').elements.title.addEventListener('input',fillCategory);
+$('editor').elements.model.addEventListener('input',fillCategory);
 function openEditor(r){resetPhoto();manualCategory=false;manualMainGroup=false;editing=r||null;const f=$('editor');f.reset();$('editorTitle').textContent=r?'Termék szerkesztése':'Új termék';if(r){const p=r.product;for(const k of ['title','model','cat','price','qty','gar','sizes','image_url'])f.elements[k].value=p[k]||'';f.elements.link.value=p.links?.[0]||p.lookup_url||''}refreshEditorGroup(!r);$('modal').showModal()}
 $('editor').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const f=new FormData(e.target),v=k=>String(f.get(k)||'').trim();const old=editing?.product||{},product={...old,row:old.row??0,title:v('title'),model:v('model'),cat:rows.find(r=>categoryKey(r.product.cat)===categoryKey(v('cat')))?.product.cat||v('cat'),price:v('price'),qty:v('qty'),gar:v('gar'),sizes:v('sizes'),new:editing?!!old.new:true,links:[]};if(!product.title||!product.cat)throw Error('A név és a kategória kötelező.');if(/^\d[\d\s]*$/.test(product.price))product.price=Number(product.price.replace(/\s/g,'')).toLocaleString('hu-HU')+' Ft';if(!editing)product.new_since=new Date().toISOString();const link=safeURL(v('link'));if(link)product.links=[...new Set([link,...(old.links||[]).slice(1)])];delete product.lookup_url;const file=$('photoFile').files[0];const img=file?await uploadPhoto(file):safeURL(v('image_url'),true);if(img){product.image_url=img;if(img!==old.image_url){delete product.image_source;product.image_confidence='manual'}}else{delete product.image_url;delete product.image_source;delete product.image_confidence}await saveEditorCategory(product.cat);if(editing)await update(editing.id,{product});else{const out=await api('/rest/v1/leltar25_products',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({product})});if(!Array.isArray(out)||out.length!==1)throw Error('A termék nem került mentésre.')}$('modal').close();await load();msg('Termék mentve.');await cleanupUnusedPhotos()})});
 $('cancel').onclick=()=>$('modal').close();$('add').onclick=()=>openEditor(null);$('reload').onclick=()=>run(load);$('archive-toggle').onclick=()=>{$('archives').checked=!$('archives').checked;$('archive-toggle').setAttribute('aria-pressed',String($('archives').checked));kind.value='';sort.value='category';btn.setAttribute('aria-pressed','false');q.value='';syncOwnerView()};
