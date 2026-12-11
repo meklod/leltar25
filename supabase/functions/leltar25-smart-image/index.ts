@@ -63,9 +63,9 @@ function descriptiveMatch(raw:string,values:unknown[]){
 }
 function searchTerms(raw:string){
  const tokens=descriptiveTokens(raw),parts=raw.trim().split(/\s+/),compact=tokens.slice(0,8).join(" ");
- const model=parts.find((t,i)=>i>0&&/^[a-z0-9][a-z0-9/-]{3,30}$/i.test(t)&&/[a-z]/i.test(t)&&/\d/.test(t));
- const core=model?parts[0]+" "+model:tokens.slice(0,4).join(" ");
- return [...new Set([raw,compact,core].map(t=>t.trim()).filter(t=>t.length>=5))];
+ const code=parts.length<=5&&parts.slice(1).some(t=>/\d/.test(t))?parts.slice(1).join(" "):parts.find((t,i)=>i>0&&/^[a-z0-9][a-z0-9/-]{3,30}$/i.test(t)&&/[a-z]/i.test(t)&&/\d/.test(t));
+ const core=code?parts[0]+" "+code:tokens.slice(0,4).join(" ");
+ const seen=new Set<string>();return [raw,compact,core,code||""].map(t=>t.trim()).filter(t=>{const k=t.toLowerCase();if(t.length<5||seen.has(k))return false;seen.add(k);return true;});
 }
 function productMatch(id:string,raw:string,values:unknown[],brandFields:unknown[]=[]){
  if(namedParts(raw))return namedVariantMatch(raw,values);
@@ -77,8 +77,15 @@ function productMatch(id:string,raw:string,values:unknown[],brandFields:unknown[
 }
 function images(v:any):string[]{if(typeof v==="string")return [v];if(Array.isArray(v))return v.flatMap(images);if(v&&typeof v==="object")return images(v.contentUrl||v.url||v["@id"]);return [];}
 function products(v:any,depth=0):any[]{if(!v||typeof v!=="object"||depth>12)return [];if(Array.isArray(v))return v.flatMap(x=>products(x,depth+1));const t=Array.isArray(v["@type"])?v["@type"]:[v["@type"]];const own=t.some((x:any)=>String(x).split("/").pop()==="Product")?[v]:[];return own.concat(products(v["@graph"],depth+1),products(v.mainEntity,depth+1));}
+function photoCandidate(raw:string,relative:string){
+ const u=allowed(raw,"image",relative);if(!u)return null;
+ let path=u.pathname;try{path=decodeURIComponent(path)}catch{}
+ const name=path.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
+ if(/(?:^|[^a-z0-9])(?:logo|placeholder|no[-_]?image|sprite|favicon|banner|payment|loading|transparent|energy[-_]?label|energielabel|energielabels|datenblatt|data[-_ ]?sheet|specification|specs|manual|instruction[s]?|bedienungsanleitung|anleitung|technische[-_ ]?daten|produktdatenblatt|produktinformation|termekadatlap|adatlap|utmutato|meretrajz|masszeichnung|diagram|technical[-_ ]?drawing|certificate|zertifikat|infographic|infografik|dimensions)(?:[^a-z0-9]|$)/i.test(name))return null;
+ return u;
+}
 async function validImage(raw:string,relative:string){
- const u=allowed(raw,"image",relative);if(!u||/(?:^|[/_.-])(logo|placeholder|no[-_]?image|sprite|favicon|banner|payment|loading|transparent|energylabel|energy[-_]?label)(?:[/_.-]|$)/i.test(u.pathname))return null;
+ const u=photoCandidate(raw,relative);if(!u)return null;
  const r=await get(u.href,"image");if(!r?.bytes||!/^image\/(jpeg|png|webp|gif|avif)\b/i.test(r.type))return null;
  try{const d=imageSize(r.bytes),w=d.width||0,h=d.height||0;if(w<250||h<250||Math.max(w,h)/Math.min(w,h)>3.5)return null;return {url:r.url.href,width:w,height:h};}catch{return null;}
 }
@@ -103,7 +110,7 @@ async function fromPage(url:string,id:string,trace:string[]=[],raw=""){const r=a
  // A gallery image bearing the exact model identifier is independently useful.
  if(primaryMatch&&!listing)$("img").each((_i,el)=>{const a=$(el);const v=a.attr("data-src")||a.attr("src")||a.attr("data-lazy-src");if(v&&productMatch(id,raw,[a.attr("alt"),v],brandFields))candidates.push(v);});
  trace.push("page "+r.url.hostname+": "+candidates.length+" image candidates");
- const unique=[...new Set(candidates)].filter(v=>typeof v==="string").slice(0,8);
+ const unique=[...new Set(candidates)].filter(v=>typeof v==="string"&&photoCandidate(v,r.url.href)).slice(0,16);
  // Prefer an image URL with the exact code, then structured/gallery order.
  const ranked=unique.map((v,i)=>({v,i,match:productMatch(id,raw,[v],brandFields)||matches(id,[v])})).sort((a,b)=>Number(b.match)-Number(a.match)||a.i-b.i).slice(0,4);
  trace.push("candidate image hosts: "+ranked.map(c=>{try{return new URL(c.v,r.url.href).hostname}catch{return "invalid"}}).join(", "));
@@ -258,7 +265,7 @@ async function save(row:any,result:any){const q=new URLSearchParams({id:"eq."+ro
  const r=await fetch(base+"/rest/v1/leltar25_products?"+q,{method:"PATCH",headers:{...dbHeaders,Prefer:"return=representation"},body:JSON.stringify({product:{...row.product,...result},updated_at:new Date().toISOString()})});if(!r.ok)throw Error("Save "+r.status);return (await r.json()).length===1;}
 async function fingerprint(p:any){const input=JSON.stringify([p.title||"",p.model||"",p.cat||"",p.links||[],p.lookup_url||"",p.image_url||"",p.image_confidence||""]);const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input)));return Array.from(hash,x=>x.toString(16).padStart(2,"0")).join("");}
 async function attempts(){const out:any[]=[];for(let offset=0;;offset+=500){const r=await fetch(base+"/rest/v1/leltar25_image_attempts?select=product_id,fingerprint,attempts,last_attempt,next_attempt,status&order=product_id&limit=500&offset="+offset,{headers:dbHeaders});if(!r.ok)throw Error("Retry queue "+r.status);const batch=await r.json();out.push(...batch);if(batch.length<500)return new Map(out.map(a=>[a.product_id,a]));}}
-async function record(id:string,fp:string,count:number,status:string,trace:string[],mode="health"){const hours=status==="not_found"?(mode==="missing"?(count<=5?1/60:Math.min(168,Math.pow(2,Math.min(count-6,10))*5/60)):Math.min(168,Math.pow(2,Math.min(count-1,8)))):status==="error"?(mode==="missing"&&count<=5?1/60:1):status==="healthy"?168:status==="unverified"?72:status==="broken"?24:0;const now=new Date();const r=await fetch(base+"/rest/v1/leltar25_image_attempts?on_conflict=product_id",{method:"POST",headers:{...dbHeaders,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({product_id:id,fingerprint:fp,attempts:count,last_attempt:now.toISOString(),next_attempt:new Date(now.getTime()+hours*3600000).toISOString(),status,trace:trace.slice(-24)})});if(!r.ok)throw Error("Retry record "+r.status);}
+async function record(id:string,fp:string,count:number,status:string,trace:string[],mode="health"){const hours=status==="not_found"?(mode==="missing"?(count<=5?1/60:Math.min(168,Math.pow(2,Math.min(count-6,10))*5/60)):Math.min(168,Math.pow(2,Math.min(count-1,8)))):status==="error"?(mode==="missing"&&count<=5?1/60:1):status==="healthy"?168:status==="unverified"?72:status==="broken"?24:0;const now=new Date();const r=await fetch(base+"/rest/v1/leltar25_image_attempts?on_conflict=product_id",{method:"POST",headers:{...dbHeaders,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({product_id:id,fingerprint:fp,attempts:count,last_attempt:now.toISOString(),next_attempt:new Date(hours===1/60?Math.floor(now.getTime()/60000)*60000+60000:now.getTime()+hours*3600000).toISOString(),status,trace:trace.slice(-24)})});if(!r.ok)throw Error("Retry record "+r.status);}
 Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not allowed",{status:405});const token=req.headers.get("x-leltar25-cron")||"";if(token.length!==64)return new Response("Forbidden",{status:403});try{if(await rpc("leltar25_check_import_token",{p_token:token})!==true)return new Response("Forbidden",{status:403});
  const body=await req.json().catch(()=>({})),all=await rows();const dry=body.dry_run===true;
  const missing=all.filter(x=>!String(x.product.image_url||"").trim()&&identity(x.product));
