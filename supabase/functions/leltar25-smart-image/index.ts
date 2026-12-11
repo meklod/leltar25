@@ -6,8 +6,8 @@ import {imageSize} from "npm:image-size@2.0.2";
 const base=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const dbHeaders={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
 const bot="Leltar25ImageBot";
-const pageDomains="11teamsports.hu allegro.hu arukereso.hu vevor.com grx.hu hldirect.co interlook.eu joom.com kaldiker.hu mawaa.de mirevaldo.com ortorex.hu berlingerhaus.com skstore.eu sportano.hu thesolesupplier.co.uk top4running.hu top4sport.hu vivax.com vivosun.com vovtrade.com warsawsneakerstore.com alarmkucko.hu alza.hu amazon.co.uk amazon.com amazon.com.be amazon.de amazon.ie amazon.it amazon.sg bauknecht.de bauknecht.ch beko.com conrad.hu deschouwwitgoed.nl desertcart.hu emag.hu euronics.de exclusivepen.eu footshop.hu fruugo.hu hevesimuszaki.hu maxx-world.de mediamarkt.at mediamarkt.de mediamarkt.hu medimax.de nextdirect.com otto.de profiprotekt.hu se.com sportinn.com.tr thestreets.hu vinted.hu xupe.hu moebelplus.de bosch-home.com siemens-home.bsh-group.com geizhals.de bosch-home.at bosch-home.pl bosch-home.ro bosch-home.bg geizhals.at idealo.de diomi.hu butoraid.hu diablochairs.com biano.hu lampak.hu siemens-home.bsh-group.com nike.com adidas.com".split(" ");
-const imageHosts="48y9ftle.cdn.imgeng.in asset.conrad.com assets.mmsrg.com atmultibrand.vtexassets.com bakistore.hu bancros-products-images.s3.eu-north-1.amazonaws.com bauknechtde.vtexassets.com bucket-berlinger.appforge.hu cdn.electronicpartner.io cdn.expert.de cdn.shopify.com cdn.sneakshero.com cdn.xupe.hu digitalassets-cdn.thron.com download.se.com files.refurbed.com grailify.com greatcallathletics.com gzhls.at image.goat.com image.next.vivosun.com imagedelivery.net images2.wagcdn.com img.moebelplus.de karnam.store kobra.odkarla.cz m.media-amazon.com media.s-bol.com media3.bsh-group.com protekt.cdn.shoprenter.hu res.cloudinary.com samus.ro sonoff.tech static.ftshp.digital static.nike.com static.shiekh.com statics.whentocop.fr web-res.midea.com www.alarmkucko.hu www.bbbranded.com www.buzzsneakers.hu www.bzronline.com www.eurotech.ee www.executivepensdirect.com www.jdsports.hu www.nike.qa www.parrotuncle.co.uk www.shoppingfever.de www.snipesusa.com www.sportvision.bg www.usatobusiness.it i.otto.de images.otto.de img.alza.cz img.alza.hu media3.bosch-home.com media3.siemens-home.bsh-group.com sitefleet.banhidaycdn.hu".split(" ");
+const pageDomains="11teamsports.hu allegro.hu arukereso.hu vevor.com grx.hu hldirect.co interlook.eu joom.com kaldiker.hu mawaa.de mirevaldo.com ortorex.hu berlingerhaus.com skstore.eu sportano.hu thesolesupplier.co.uk top4running.hu top4sport.hu vivax.com vivosun.com vovtrade.com warsawsneakerstore.com alarmkucko.hu alza.hu amazon.co.uk amazon.com amazon.com.be amazon.de amazon.ie amazon.it amazon.sg bauknecht.de bauknecht.ch beko.com conrad.hu deschouwwitgoed.nl desertcart.hu emag.hu euronics.de exclusivepen.eu footshop.hu fruugo.hu hevesimuszaki.hu maxx-world.de mediamarkt.at mediamarkt.de mediamarkt.hu medimax.de nextdirect.com otto.de profiprotekt.hu se.com sportinn.com.tr thestreets.hu vinted.hu xupe.hu moebelplus.de bosch-home.com siemens-home.bsh-group.com geizhals.de bosch-home.at bosch-home.pl bosch-home.ro bosch-home.bg geizhals.at idealo.de diomi.hu butoraid.hu diablochairs.com biano.hu lampak.hu electrolux.hu electrolux.de electrolux.co.uk euronics.hu siemens-home.bsh-group.com nike.com adidas.com".split(" ");
+const imageHosts="48y9ftle.cdn.imgeng.in asset.conrad.com assets.mmsrg.com atmultibrand.vtexassets.com bakistore.hu bancros-products-images.s3.eu-north-1.amazonaws.com bauknechtde.vtexassets.com bucket-berlinger.appforge.hu cdn.electronicpartner.io cdn.expert.de cdn.shopify.com cdn.sneakshero.com cdn.xupe.hu digitalassets-cdn.thron.com download.se.com files.refurbed.com grailify.com greatcallathletics.com gzhls.at image.goat.com image.next.vivosun.com imagedelivery.net images2.wagcdn.com img.moebelplus.de karnam.store kobra.odkarla.cz m.media-amazon.com media.s-bol.com media3.bsh-group.com protekt.cdn.shoprenter.hu res.cloudinary.com samus.ro sonoff.tech static.ftshp.digital static.nike.com static.shiekh.com statics.whentocop.fr web-res.midea.com www.alarmkucko.hu www.bbbranded.com www.buzzsneakers.hu www.bzronline.com www.eurotech.ee www.executivepensdirect.com www.jdsports.hu www.nike.qa www.parrotuncle.co.uk www.shoppingfever.de www.snipesusa.com www.sportvision.bg www.usatobusiness.it i.otto.de images.otto.de img.alza.cz img.alza.hu media3.bosch-home.com media3.siemens-home.bsh-group.com sitefleet.banhidaycdn.hu electrolux-ui-kit.imgix.net electrolux-medialibrary.imgix.net www.electrolux.hu media.electrolux.com resource.electrolux.com".split(" ");
 // Only project-admin configured hostnames extend the network allowlist, never arbitrary search results.
 const extraHosts=(name:string)=>(Deno.env.get(name)||"").toLowerCase().split(/[\s,]+/).filter(h=>/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)&&!/\.(?:local|internal|localhost|test|invalid)$/.test(h));
 pageDomains.push(...extraHosts("LELTAR25_SEARCH_PAGE_HOSTS"));
@@ -38,6 +38,15 @@ async function get(raw:string,kind:"page"|"image",relative?:string){
  try{const u=allowed(raw,kind,relative);if(!u||!await permitted(u,kind))return null;return await request(u,kind,kind==="page"?2000000:5000000);}catch{return null;}
 }
 const norm=(s:unknown)=>String(s??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+// Extract a distinctive model code without discarding explicitly named colour variants.
+function modelCode(raw:string){
+ const parts=raw.trim().split(/\s+/),brand=parts[0]||"";
+ if(parts.length<2||!/^[a-z][a-z0-9-]{2,30}$/i.test(brand))return null;
+ const colors=raw.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().match(/\b(?:feher|szurke|fekete|piros|kek|zold|bezs|rozsaszin|white|grey|gray|black|red|blue|green|beige|pink)\b/g)||[];
+ // Avoid dimension, power and capacity tokens; require a mixed letter/digit model identifier.
+ const candidates=parts.slice(1).map(t=>t.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi,"")).filter(t=>/^[a-z0-9][a-z0-9/-]{5,29}$/i.test(t)&&/[a-z].*[a-z]/i.test(t)&&/\d/.test(t)&&!(/^\d+(?:cm|mm|kg|mah|wh|w|v|hz|gb|tb|liter)$/i.test(t))&&!/^(?:\d+[a-z]{1,3}|[a-z]{1,2}\d{1,2})$/i.test(t));
+ const code=candidates[0];return code?{brand,code,colors:[...new Set(colors)]}:null;
+}
 function identity(p:any){
  const title=String(p.title||"").trim(), model=String(p.model||"").split(",")[0].trim();
  // A shoe article number is more discriminating than a product-family name.
@@ -62,15 +71,26 @@ function descriptiveMatch(raw:string,values:unknown[]){
  return true;});
 }
 function searchTerms(raw:string){
+ const extracted=modelCode(raw);
  const tokens=descriptiveTokens(raw),parts=raw.trim().split(/\s+/),compact=tokens.slice(0,8).join(" ");
  const code=parts.length<=5&&parts.slice(1).some(t=>/\d/.test(t))?parts.slice(1).join(" "):parts.find((t,i)=>i>0&&/^[a-z0-9][a-z0-9/-]{3,30}$/i.test(t)&&/[a-z]/i.test(t)&&/\d/.test(t));
  const core=code?parts[0]+" "+code:tokens.slice(0,4).join(" ");
- const seen=new Set<string>();return [raw,compact,core,code||""].map(t=>t.trim()).filter(t=>{const k=t.toLowerCase();if(t.length<5||seen.has(k))return false;seen.add(k);return true;});
+ const seen=new Set<string>();return [extracted?extracted.brand+" "+extracted.code:raw,raw,compact,core,extracted?.code||code||""].map(t=>t.trim()).filter(t=>{const k=t.toLowerCase();if(t.length<5||seen.has(k))return false;seen.add(k);return true;});
 }
 function productMatch(id:string,raw:string,values:unknown[],brandFields:unknown[]=[]){
  if(namedParts(raw))return namedVariantMatch(raw,values);
  if(matches(id,values))return true;
  if(descriptiveMatch(raw,values))return true;
+ const extracted=modelCode(raw);
+ if(extracted&&raw.trim().split(/\s+/).length>=4){
+ const {brand,code,colors}=extracted;
+ const sameBrand=matches(norm(brand),[...values,...brandFields]);
+ const sameCode=matches(norm(code),values);
+ const colorAliases:Record<string,string>={feher:"white",szurke:"grey",gray:"grey",fekete:"black",piros:"red",kek:"blue",zold:"green",bezs:"beige",rozsaszin:"pink"};
+ const canon=(c:string)=>colorAliases[c]||c;
+ const seen=wordsOf(values.join(" ")).filter(w=>["feher","szurke","fekete","piros","kek","zold","bezs","rozsaszin","white","grey","gray","black","red","blue","green","beige","pink"].includes(w)).map(canon);
+ if(sameBrand&&sameCode&&colors.every(c=>seen.includes(canon(c)))&&(!colors.length||seen.every(c=>colors.map(canon).includes(c))))return true;
+ }
  const words=raw.trim().split(/\s+/),brand=words.shift()||"",code=norm(words.join(" "));
  // Split brand and full model only if the latter is a distinctive identifier.
  return /^[a-z][a-z0-9-]{2,}$/i.test(brand)&&code.length>=5&&/\d/.test(code)&&/[a-z]/i.test(code)&&matches(code,values)&&matches(norm(brand),[...values,...brandFields]);
@@ -125,6 +145,15 @@ function slugPages(raw:string){
  return ["https://www.diomi.hu/"+slug+"/","https://butoraid.hu/arak/"+slug];
 }
 function manufacturerPages(raw:string){
+ const codeInfo=modelCode(raw);
+ if(codeInfo&&codeInfo.brand.toLowerCase()==="electrolux"){
+ const code=encodeURIComponent(codeInfo.code.toLowerCase()),origin="https://www.electrolux.hu";
+ const paths=/^(ep|es|ew|ef|pq|pd|pi|eu)/i.test(codeInfo.code)?[
+ "/vacuums-home-comfort/vacuum-cleaners/stick-vacuum-cleaners/cordless-sticks/",
+ "/vacuums-home-comfort/vacuum-cleaners/vacuum-cleaners/bagless-vacuum-cleaner/",
+ "/vacuums-home-comfort/vacuum-cleaners/vacuum-cleaners/vacuum-cleaner/"]:[];
+ return paths.map(p=>origin+p+code+"/");
+ }
  const m=/^(bosch|siemens)\s+([a-z0-9][a-z0-9/-]{4,24})$/i.exec(raw.trim());if(!m)return [];
  const brand=m[1].toLowerCase(),code=encodeURIComponent(m[2].toUpperCase());
  if(brand==="bosch"){
@@ -146,6 +175,8 @@ function searchPlans(raw:string,links:string[],attempt=0){
  if(u.hostname==="grx.hu"||u.pathname.startsWith("/shop/")||u.pathname.startsWith("/produkt/"))add(u.origin+"/?s="+q+"&post_type=product");
  }
  const generic=[
+ "https://www.electrolux.hu/search/?q="+q,
+ "https://euronics.hu/kereses?q="+q,
  "https://grx.hu/?s="+q+"&post_type=product",
  "https://geizhals.de/?fs="+q,
  "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q="+q,
@@ -242,6 +273,7 @@ async function health(p:any){const u=allowed(p.image_url,"image");if(!u)return "
 async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=0){const p=row.product,id=identity(p);if(!id)return null;const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
  if(!skipReuse)for(const other of same){const o=other.product;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){const exactLink=Array.isArray(p.links)&&p.links.includes(o.image_source);if(o.image_confidence!=="exact"&&!exactLink)continue;const verified=await validImage(image.href,source.href);if(verified)return {image_url:verified.url,image_source:source.href,image_confidence:"exact",image_method:"catalog-reuse",image_width:verified.width,image_height:verified.height,image_score:98};}}}
  const links=[...(Array.isArray(p.links)?p.links:[]),p.lookup_url,...same.flatMap(x=>Array.isArray(x.product.links)?x.product.links:[])].filter(x=>typeof x==="string");
+ const codeInfo=modelCode(id.raw);if(codeInfo)trace.push("model code: "+codeInfo.brand+" "+codeInfo.code);
  const direct=[...new Set([...links,...manufacturerPages(id.raw),...slugPages(id.raw)])].slice(0,6);
  const exact=await Promise.all(direct.map(u=>fromPage(u,id.id,trace,id.raw)));
  const bestExact=exact.filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0)||Math.min(1600,Math.min(b!.image_width,b!.image_height))-Math.min(1600,Math.min(a!.image_width,a!.image_height)))[0];if(bestExact)return bestExact;
