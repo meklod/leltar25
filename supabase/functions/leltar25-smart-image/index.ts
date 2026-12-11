@@ -34,13 +34,13 @@ async function get(raw:string,kind:"page"|"image",relative?:string){
 }
 const norm=(s:unknown)=>String(s??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 function identity(p:any){const raw=String(p.model||p.title||"").split(",")[0].trim();const id=norm(raw);return id.length>=5&&/\d/.test(id)?{raw,id}:null;}
-function matches(id:string,values:unknown[]){return values.some(v=>norm(v).includes(id));}
+function matches(id:string,values:unknown[]){return values.some(v=>{const words=String(v??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().match(/[a-z0-9]+/g)||[];for(let i=0;i<words.length;i++){let joined="";for(let j=i;j<words.length&&joined.length<id.length;j++){joined+=words[j];if(joined===id)return true;}}return false;});}
 function images(v:any):string[]{if(typeof v==="string")return [v];if(Array.isArray(v))return v.flatMap(images);if(v&&typeof v==="object")return images(v.contentUrl||v.url||v["@id"]);return [];}
 function products(v:any,depth=0):any[]{if(!v||typeof v!=="object"||depth>12)return [];if(Array.isArray(v))return v.flatMap(x=>products(x,depth+1));const t=Array.isArray(v["@type"])?v["@type"]:[v["@type"]];const own=t.some((x:any)=>String(x).split("/").pop()==="Product")?[v]:[];return own.concat(products(v["@graph"],depth+1),products(v.mainEntity,depth+1));}
 async function validImage(raw:string,relative:string){const r=await get(raw,"image",relative);if(!r?.bytes||!/^image\/(jpeg|png|webp|gif|avif)\b/i.test(r.type))return null;try{const d=imageSize(r.bytes);if((d.width||0)<250||(d.height||0)<250||Math.max(d.width,d.height)/Math.min(d.width,d.height)>4)return null;return r.url.href;}catch{return null;}}
 async function fromPage(url:string,id:string){const r=await get(url,"page");if(!r?.bytes||!r.type.includes("html"))return null;const $=cheerio.load(new TextDecoder().decode(r.bytes));
  const candidates:string[]=[];
- $("script[type='application/ld+json']").each((_i,el)=>{try{for(const p of products(JSON.parse($(el).text()))){if(matches(id,[p.name,p.mpn,p.sku,p.model,p.productID]))candidates.push(...images(p.image));}}catch{}});
+ $("script[type='application/ld+json']").each((_i,el)=>{try{for(const p of products(JSON.parse($(el).text()))){if(matches(id,[p.name,p.mpn,p.sku,p.model,p.productID,String(p.brand?.name||p.brand||'')+' '+String(p.name||'')]))candidates.push(...images(p.image));}}catch{}});
  const title=$("meta[property='og:title']").attr("content")||$("title").text();
  if(matches(id,[title,$("h1").first().text()])){for(const selector of ["meta[property='og:image:secure_url']","meta[property='og:image']","meta[name='twitter:image']"]){const v=$(selector).attr("content");if(v)candidates.push(v);}}
  for(const v of [...new Set(candidates)].slice(0,3)){const image=await validImage(v,r.url.href);if(image)return {image_url:image,image_source:r.url.href,image_confidence:"exact",image_method:"smart-engine"};}
