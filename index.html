@@ -386,10 +386,12 @@ const mainCategoryPrefix='@main:';
 const categoryExact=new Map(defaultCategoryGroups.flatMap(g=>g.exact.map(t=>[normalize(t),g.id])));
 const rulePriority=['shoes','sport','kids','kitchen','garden','large','lighting','tools','electronics','home'];
 const categoryRules=rulePriority.map(id=>[id,new RegExp(defaultCategoryGroups.find(g=>g.id===id).pattern,'i')]);
+function isPhoneType(value){return /\b(?:iphone|mobiltelefon\w*|okostelefon\w*|smartphone\w*|telefon\w*|galaxy\s+(?:s|a|m|z|f)\s*\d\w*|galaxy\s+(?:fold|flip)|(?:google\s+)?pixel\s+\d\w*|redmi(?:\s+note)?\s+\d\w*|poco\s+[xfm]\d\w*|oneplus\s+\d\w*|huawei\s+(?:p|mate)\s*\d\w*|(?:motorola\s+)?moto\s+g\s*\d\w*|motorola\s+edge)\b/.test(normalize(value))}
 function mainCategory(type){
   const key=normalize(type),exact=categoryExact.get(key);
   if(Object.hasOwn(categoryAssignments,key))return categoryAssignments[key];
   if(exact)return exact;
+  if(isPhoneType(type))return 'electronics';
   const named=categoryGroups.find(g=>normalize(g.label)===key);if(named)return named.id;
   if(/\b(?:tv|oled|qled|vr)\b|televizio|monitor|hangprojektor|playstation|xbox|nintendo/.test(key))return 'electronics';
   if(/szamitogep(?:es)? szek|gamer szek|hajszarito|hajformazo/.test(key))return 'home';
