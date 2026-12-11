@@ -42,25 +42,35 @@ function identity(p:any){
  return id.length>=5&&/\d/.test(id)?{raw,id}:null;
 }
 function matches(id:string,values:unknown[]){return values.some(v=>{const words=String(v??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().match(/[a-z0-9]+/g)||[];for(let i=0;i<words.length;i++){let joined="";for(let j=i;j<words.length&&joined.length<id.length;j++){joined+=words[j];if(joined===id)return true;}}return false;});}
+function productMatch(id:string,raw:string,values:unknown[],brandFields:unknown[]=[]){
+ if(matches(id,values))return true;
+ const words=raw.trim().split(/\s+/),brand=words.shift()||"",code=norm(words.join(" "));
+ // Split brand and full model only if the latter is a distinctive identifier.
+ return /^[a-z][a-z0-9-]{2,}$/i.test(brand)&&code.length>=5&&/\d/.test(code)&&/[a-z]/i.test(code)&&matches(code,values)&&matches(norm(brand),[...values,...brandFields]);
+}
 function images(v:any):string[]{if(typeof v==="string")return [v];if(Array.isArray(v))return v.flatMap(images);if(v&&typeof v==="object")return images(v.contentUrl||v.url||v["@id"]);return [];}
 function products(v:any,depth=0):any[]{if(!v||typeof v!=="object"||depth>12)return [];if(Array.isArray(v))return v.flatMap(x=>products(x,depth+1));const t=Array.isArray(v["@type"])?v["@type"]:[v["@type"]];const own=t.some((x:any)=>String(x).split("/").pop()==="Product")?[v]:[];return own.concat(products(v["@graph"],depth+1),products(v.mainEntity,depth+1));}
 async function validImage(raw:string,relative:string){const r=await get(raw,"image",relative);if(!r?.bytes||!/^image\/(jpeg|png|webp|gif|avif)\b/i.test(r.type))return null;try{const d=imageSize(r.bytes);if((d.width||0)<250||(d.height||0)<250||Math.max(d.width,d.height)/Math.min(d.width,d.height)>4)return null;return r.url.href;}catch{return null;}}
-async function fromPage(url:string,id:string,trace:string[]=[]){const r=await get(url,"page");if(!r?.bytes||!r.type.includes("html")){trace.push("page unavailable: "+(allowed(url,"page")?.hostname||"unsupported")+(r?" HTTP "+r.status:""));return null;}const $=cheerio.load(new TextDecoder().decode(r.bytes));
+async function fromPage(url:string,id:string,trace:string[]=[],raw=""){const r=await get(url,"page");if(!r?.bytes||!r.type.includes("html")){trace.push("page unavailable: "+(allowed(url,"page")?.hostname||"unsupported")+(r?" HTTP "+r.status:""));return null;}const $=cheerio.load(new TextDecoder().decode(r.bytes));
  const candidates:string[]=[];
- $("script[type='application/ld+json']").each((_i,el)=>{try{for(const p of products(JSON.parse($(el).text()))){if(matches(id,[p.name,p.mpn,p.sku,p.model,p.productID,String(p.brand?.name||p.brand||'')+' '+String(p.name||'')]))candidates.push(...images(p.image));}}catch{}});
+ $("script[type='application/ld+json']").each((_i,el)=>{try{for(const p of products(JSON.parse($(el).text()))){if(productMatch(id,raw,[p.name,p.mpn,p.sku,p.model,p.productID,String(p.brand?.name||p.brand||'')+' '+String(p.name||'')],[p.brand?.name||p.brand,p.manufacturer?.name]))candidates.push(...images(p.image));}}catch{}});
  const title=$("meta[property='og:title']").attr("content")||$("title").text();
  const heading=$("h1").first().text(),ogType=$("meta[property='og:type']").attr("content")||"";
  const canonical=$("link[rel='canonical']").attr("href")||r.url.href;
  let slug="";try{slug=decodeURIComponent(new URL(canonical,r.url.href).pathname)}catch{}
  const hasProduct=$("[itemtype*='schema.org/Product']").length>0||ogType.toLowerCase().includes("product")||$("meta[property='product:price:amount']").length>0;
  // Never accept a generic search-results page or a category banner.
- const primaryMatch=matches(id,[title,heading])||(hasProduct&&matches(id,[slug])&&matches(id,[heading+" "+title]));
- if(primaryMatch&&(hasProduct||heading.trim())){
+ const brandFields=[$("meta[property='og:site_name']").attr("content"),$("meta[property='product:brand']").attr("content"),$("[itemprop='brand']").first().text(),r.url.hostname.split(".").join(" ")];
+ const primaryMatch=productMatch(id,raw,[title,heading],brandFields);
+ const pagePath=new URL(r.url.href).pathname.toLowerCase();
+ const listing=/(?:^|\/)(?:search|suche|kereses|categorysearch\.php|collections)(?:\/|$)/.test(pagePath);
+
+ if(primaryMatch&&!listing&&(hasProduct||heading.trim())){
    for(const selector of ["meta[property='og:image:secure_url']","meta[property='og:image']","meta[name='twitter:image']","link[rel='image_src']"]){const v=$(selector).attr("content")||$(selector).attr("href");if(v)candidates.push(v);}
    $("[itemprop='image'],img[data-main-image],img#landingImage,img#main-image").each((_i,el)=>{const a=$(el);const v=a.attr("content")||a.attr("data-src")||a.attr("src");if(v)candidates.push(v);});
  }
  // A gallery image bearing the exact model identifier is independently useful.
- if(primaryMatch)$("img").each((_i,el)=>{const a=$(el);const v=a.attr("data-src")||a.attr("src");if(v&&matches(id,[a.attr("alt"),v]))candidates.push(v);});
+ if(primaryMatch&&!listing)$("img").each((_i,el)=>{const a=$(el);const v=a.attr("data-src")||a.attr("src");if(v&&matches(id,[a.attr("alt"),v]))candidates.push(v);});
  trace.push("page "+r.url.hostname+": "+candidates.length+" image candidates");
  for(const v of [...new Set(candidates)].slice(0,5)){const image=await validImage(v,r.url.href);if(image)return {image_url:image,image_source:r.url.href,image_confidence:"exact",image_method:"smart-engine"};}
  return null;
@@ -72,8 +82,8 @@ async function rows(){const r=await fetch(base+"/rest/v1/leltar25_products?selec
 async function find(row:any,all:any[],skipReuse=false,trace:string[]=[]){const p=row.product,id=identity(p);if(!id)return null;const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
  if(!skipReuse)for(const other of same){const o=other.product;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){return {image_url:image.href,image_source:source.href,image_confidence:o.image_confidence||"exact",image_method:"catalog-reuse"};}}}
  const links=[...(Array.isArray(p.links)?p.links:[]),p.lookup_url,...same.flatMap(x=>Array.isArray(x.product.links)?x.product.links:[])].filter(x=>typeof x==="string");
- for(const u of [...new Set(links)].slice(0,3)){const result=await fromPage(u,id.id,trace);if(result)return result;}
- for(const u of await searchPages(id.raw,id.id)){const result=await fromPage(u,id.id,trace);if(result)return result;}return null;
+ for(const u of [...new Set(links)].slice(0,3)){const result=await fromPage(u,id.id,trace,id.raw);if(result)return result;}
+ for(const u of await searchPages(id.raw,id.id)){const result=await fromPage(u,id.id,trace,id.raw);if(result)return result;}return null;
 }
 async function save(row:any,result:any){const q=new URLSearchParams({id:"eq."+row.id,archived:"eq.false",updated_at:"eq."+row.updated_at,or:"(product->>image_url.is.null,product->>image_url.eq.)"});
  const r=await fetch(base+"/rest/v1/leltar25_products?"+q,{method:"PATCH",headers:{...dbHeaders,Prefer:"return=representation"},body:JSON.stringify({product:{...row.product,...result},updated_at:new Date().toISOString()})});if(!r.ok)throw Error("Save "+r.status);return (await r.json()).length===1;}
