@@ -327,9 +327,23 @@ html.category-modal-open{overflow:hidden;overscroll-behavior:none}html.category-
  html.category-modal-open main>#desktop-categories{position:static}
 }
 </style>
+<style id="leltar-owner-header-link">
+#owner-open{display:flex;align-items:center;justify-content:center;gap:7px;flex:none;margin-left:auto;min-height:44px;padding:8px 12px;color:var(--gold);background:var(--tile);border:1px solid var(--edge);border-radius:13px;box-shadow:var(--shadow);font-size:13px;text-decoration:none;white-space:nowrap}
+#owner-open svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.brandbar #tone-toggle{margin-left:0}
+@media(max-width:670px){#owner-open{width:44px;padding:0;gap:0}#owner-open span{display:none}.brandbar{gap:7px}.brandtext .eyebrow{font-size:clamp(12px,3.8vw,15px);letter-spacing:-.025em;overflow-wrap:anywhere}#tone-toggle{padding:8px}}
+@media(max-width:360px){#tone-toggle{width:44px;padding:0}#tone-toggle span{display:none}.brandbar .brandmark{width:38px;height:38px}}
+</style>
+<style id="leltar-collapsed-links">
+.product-links{width:100%;min-width:0;margin:0;text-align:left}
+.product-links>summary{cursor:pointer;color:var(--muted);font-size:11px;line-height:1.35;font-weight:600;padding:5px 0;list-style-position:inside;white-space:normal}
+.product-links>summary:hover,.product-links[open]>summary{color:var(--gold)}
+.product-links>a{margin-top:5px!important;display:block!important;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:670px){.product-with-image .aside .product-links{flex:1 1 100%;width:100%}}
+</style>
 </head>
 <body>
-<header><div class="header-inner"><div class="brandbar"><div class="brandmark" aria-hidden="true"><img src="./leltar-icon-192.png" alt="" width="44" height="44"></div><div class="brandtext"><span class="eyebrow">Termékkatalógus</span><span class="brandsub">Digitális leltár</span></div><button id="tone-toggle" class="button" type="button" aria-label="Világos vagy sötét megjelenés váltása"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg><span>Világos</span></button></div><h1>Termékek</h1><a href="./owner.html" class="button" style="display:inline-flex;margin:.35rem 0 .65rem;text-decoration:none">Tulajdonosi termékkezelő</a><p>Keresés névre, márkára, típusra vagy cipőcikkszámra. Az árak a leltárból származnak.</p></div></header>
+<header><div class="header-inner"><div class="brandbar"><div class="brandmark" aria-hidden="true"><img src="./leltar-icon-192.png" alt="" width="44" height="44"></div><div class="brandtext"><span class="eyebrow">Termékkatalógus</span><span class="brandsub">Digitális leltár</span></div><a id="owner-open" href="./owner.html" class="button" aria-label="Tulajdonosi termékkezelő" title="Tulajdonosi termékkezelő"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>Tulajdonosi termékkezelő</span></a><button id="tone-toggle" class="button" type="button" aria-label="Világos vagy sötét megjelenés váltása"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg><span>Világos</span></button></div><h1>Termékek</h1><p>Keresés névre, márkára, típusra vagy cipőcikkszámra. Az árak a leltárból származnak.</p></div></header>
 <main>
 <aside id="desktop-categories" aria-label="Asztali termékkategóriák"><div class="desktop-nav-head"><strong>Fő kategóriák</strong><small id="desktop-category-summary"></small></div><nav id="desktop-category-list" aria-label="Fő- és alkategóriák"></nav></aside>
 <section class="search-area" aria-label="Kereső és szűrők">
@@ -621,18 +635,20 @@ if(typeof document!=='undefined'){
    const extras=[x.sizes&&'Méret: '+x.sizes,x.gar&&'Garancia: '+x.gar,x.qty&&'Mennyiség: '+x.qty].filter(Boolean).join(' · ');
    if(extras)main.append(node('p','',extras));if(x.new)main.append(node('span','badge','Új'));if(x.image_confidence==='representative')main.append(node('p','','Illusztráció · az ábrázolt változat eltérhet'));if(x.image_confidence==='generated')main.append(node('p','','AI-illusztráció · nem termékfotó'));
    aside.append(node('strong',x.price?'price':'price missing',x.price||'Nincs megadva'));
+   const linkDetails=node('details','product-links');linkDetails.append(node('summary','','Terméklinkek'));
    const validLinks=x.links.map(safeExternal).filter(Boolean);
-   validLinks.forEach((href,i)=>{const a=node('a','',validLinks.length>1?'Leltári link '+(i+1):'Leltári link');a.href=href;a.target='_blank';a.rel='noopener noreferrer';aside.append(a)});
+   validLinks.forEach((href,i)=>{const a=node('a','',validLinks.length>1?'Leltári link '+(i+1):'Leltári link');a.href=href;a.target='_blank';a.rel='noopener noreferrer';linkDetails.append(a)});
    if(x.cat==='Cipők'){
      const found=safeExternal(x.lookup_url);
-     if(found&&!validLinks.length){const a=node('a','','Azonosított terméklink');a.href=found;a.target='_blank';a.rel='noopener noreferrer';aside.append(a)}
+     if(found&&!validLinks.length){const a=node('a','','Azonosított terméklink');a.href=found;a.target='_blank';a.rel='noopener noreferrer';linkDetails.append(a)}
      if(!x.model||(!validLinks.length&&!found)){
-       const a=node('a','','Keresés cikkszám alapján');a.href='https://www.google.com/search?q='+encodeURIComponent('"'+x.title+'" cipő');a.target='_blank';a.rel='noopener noreferrer';aside.append(a);
+       const a=node('a','','Keresés cikkszám alapján');a.href='https://www.google.com/search?q='+encodeURIComponent('"'+x.title+'" cipő');a.target='_blank';a.rel='noopener noreferrer';linkDetails.append(a);
      }
    }else if(!validLinks.length){
      const found=safeExternal(x.lookup_url);
-     const a=node('a','',found?'Azonosított terméklink':'Termék keresése');a.href=found||'https://www.google.com/search?q='+encodeURIComponent([x.title,x.model].filter(Boolean).join(' '));a.target='_blank';a.rel='noopener noreferrer';aside.append(a);
+     const a=node('a','',found?'Azonosított terméklink':'Termék keresése');a.href=found||'https://www.google.com/search?q='+encodeURIComponent([x.title,x.model].filter(Boolean).join(' '));a.target='_blank';a.rel='noopener noreferrer';linkDetails.append(a);
    }
+   if(linkDetails.children.length>1)aside.append(linkDetails);
    el.append(productThumb(x),main,aside);return el;
  }
  function render(){
