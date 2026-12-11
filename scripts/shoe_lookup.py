@@ -85,12 +85,16 @@ def recent(stamp, now, delta):
     except (ValueError,TypeError):
         return False
 
+def _legacy_search_token():
+    # Deliberately ignore any previously configured API key.
+    return ""
+
 def lookup_rows(items, previous_snapshot, now, safe_link):
     state=previous_snapshot.get("shoe_lookup",{})
     month=now.strftime("%Y-%m")
     usage=int(state.get("count",0)) if state.get("month")==month else 0
     cache=dict(state.get("cache",{}))
-    token=os.environ.get("SERPAPI_KEY","").strip()
+    token=_legacy_search_token()
     attempted=0
     last_success=state.get("last_success_at")
     last_error=state.get("last_error_at")
