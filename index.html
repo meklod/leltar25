@@ -458,7 +458,7 @@ if(typeof document!=='undefined'){
    if(imageSheet.open)return;
    imageTrigger=trigger;imageScroll=window.scrollY;imageTop=document.body.style.top;
    document.body.style.top=-imageScroll+'px';document.documentElement.classList.add('category-modal-open');
-   byId('product-image-title').textContent=(row.model||row.title)+(row.image_confidence==='generated'?' · AI-illusztráció, nem termékfotó':'');
+   byId('product-image-title').textContent=(row.model||row.title)+(row.image_confidence==='representative'?' · Ábrázolt változat eltérhet':row.image_confidence==='generated'?' · AI-illusztráció, nem termékfotó':'');
    const source=safeExternal(row.image_source),link=byId('product-image-source');
    link.hidden=!source;if(source)link.href=source;else link.removeAttribute('href');
    fullImage.hidden=false;byId('product-image-error').hidden=true;
@@ -496,7 +496,7 @@ if(typeof document!=='undefined'){
    const name=node('h4','',x.model||x.title);el.setAttribute('aria-label',x.model||x.title);main.append(name);
    if(x.model&&normalize(x.title)!==normalize(x.model))main.append(node('p','',x.title));
    const extras=[x.sizes&&'Méret: '+x.sizes,x.gar&&'Garancia: '+x.gar,x.qty&&'Mennyiség: '+x.qty].filter(Boolean).join(' · ');
-   if(extras)main.append(node('p','',extras));if(x.new)main.append(node('span','badge','Új'));if(x.image_confidence==='generated')main.append(node('p','','AI-illusztráció · nem termékfotó'));
+   if(extras)main.append(node('p','',extras));if(x.new)main.append(node('span','badge','Új'));if(x.image_confidence==='representative')main.append(node('p','','Illusztráció · az ábrázolt változat eltérhet'));if(x.image_confidence==='generated')main.append(node('p','','AI-illusztráció · nem termékfotó'));
    aside.append(node('strong',x.price?'price':'price missing',x.price||'Nincs megadva'));
    const validLinks=x.links.map(safeExternal).filter(Boolean);
    validLinks.forEach((href,i)=>{const a=node('a','',validLinks.length>1?'Leltári link '+(i+1):'Leltári link');a.href=href;a.target='_blank';a.rel='noopener noreferrer';aside.append(a)});
