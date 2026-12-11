@@ -79,6 +79,7 @@ async function fromPage(url:string,id:string,trace:string[]=[],raw=""){const r=a
  const unique=[...new Set(candidates)].filter(v=>typeof v==="string").slice(0,8);
  // Prefer an image URL with the exact code, then structured/gallery order.
  const ranked=unique.map((v,i)=>({v,i,match:productMatch(id,raw,[v],brandFields)||matches(id,[v])})).sort((a,b)=>Number(b.match)-Number(a.match)||a.i-b.i).slice(0,4);
+ trace.push("candidate image hosts: "+ranked.map(c=>{try{return new URL(c.v,r.url.href).hostname}catch{return "invalid"}}).join(", "));
  const good=await Promise.all(ranked.map(async c=>({...c,image:await validImage(c.v,r.url.href)})));
  const best=good.filter(c=>c.image).sort((a,b)=>Number(b.match)-Number(a.match)||Math.min(1200,Math.min(b.image!.width,b.image!.height))-Math.min(1200,Math.min(a.image!.width,a.image!.height))||a.i-b.i)[0];
  if(best?.image)return {image_url:best.image.url,image_source:r.url.href,image_confidence:"exact",image_method:"smart-engine",image_width:best.image.width,image_height:best.image.height,image_score:best.match?98:90};
