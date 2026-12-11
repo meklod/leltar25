@@ -341,6 +341,14 @@ html.category-modal-open{overflow:hidden;overscroll-behavior:none}html.category-
 .product-links>a{margin-top:5px!important;display:block!important;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:670px){.product-with-image .aside .product-links{flex:1 1 100%;width:100%}}
 </style>
+<style id="leltar-filter-subcategory-picker">
+.filter-sheet-body .filter-category-picker{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;padding:12px 14px;min-height:60px;border-radius:14px}
+.filter-category-label{flex:1;min-width:0;font-weight:650}.filter-category-label small{display:block;color:var(--muted);font-size:12px;font-weight:500;line-height:1.35;margin-top:3px;overflow-wrap:anywhere}
+.filter-category-chevron{font-size:25px;line-height:1;color:var(--gold);flex:none}
+.filter-sheet-body .filter-actions.filter-reset-only{grid-template-columns:1fr}
+#category-sheet[data-picker="subcategory"] .category-section-label{position:sticky;top:-12px;background:var(--bg);z-index:1;padding:8px 4px;margin:9px 0 4px}
+#category-sheet[data-picker="subcategory"] .category-option[aria-pressed=true]{background:var(--tile);color:var(--gold)}
+</style>
 </head>
 <body>
 <header><div class="header-inner"><div class="brandbar"><div class="brandmark" aria-hidden="true"><img src="./leltar-icon-192.png" alt="" width="44" height="44"></div><div class="brandtext"><span class="eyebrow">Termékkatalógus</span><span class="brandsub">Digitális leltár</span></div><a id="owner-open" href="./owner.html" class="button" aria-label="Tulajdonosi termékkezelő" title="Tulajdonosi termékkezelő"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>Tulajdonosi termékkezelő</span></a><button id="tone-toggle" class="button" type="button" aria-label="Világos vagy sötét megjelenés váltása"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg><span>Világos</span></button></div><h1>Termékek</h1><p>Keresés névre, márkára, típusra vagy cipőcikkszámra. Az árak a leltárból származnak.</p></div></header>
@@ -352,7 +360,7 @@ html.category-modal-open{overflow:hidden;overscroll-behavior:none}html.category-
 <button id="filter-open" class="search-icon-button" type="button" aria-label="Szűrők és rendezés" aria-haspopup="dialog" aria-controls="filter-sheet" aria-expanded="false" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--field)"/><circle cx="15" cy="17" r="2.5" fill="var(--field)"/></svg><span id="filter-count" hidden></span></button></div>
 <div class="field" hidden><label for="kind">Terméktípus</label><select id="kind"><option value="">Minden típus</option></select></div>
 <dialog id="filter-sheet" aria-labelledby="filter-title"><div class="category-sheet-head"><div class="category-handle" aria-hidden="true"></div><div class="category-sheet-top"><div><h2 id="filter-title">Szűrők és rendezés</h2><p>A találatok azonnal frissülnek.</p></div><button id="filter-close" class="button" type="button" aria-label="Bezárás" autofocus>×</button></div></div>
-<div class="filter-sheet-body"><div class="field"><label for="sort">Rendezés</label><select id="sort"><option value="category">Terméktípus szerint</option><option value="asc">Ár szerint növekvő</option><option value="desc">Ár szerint csökkenő</option></select></div><button class="button" type="button" id="new-only" aria-pressed="false">Csak az újak</button><div class="filter-actions"><button id="filter-category" class="button" type="button">Kategóriák</button><button class="button reset" type="reset">Szűrők törlése</button></div></div><button id="filter-done" class="button filter-done" type="button">Találatok megjelenítése</button></dialog>
+<div class="filter-sheet-body"><div class="field"><label for="sort">Rendezés</label><select id="sort"><option value="category">Terméktípus szerint</option><option value="asc">Ár szerint növekvő</option><option value="desc">Ár szerint csökkenő</option></select></div><button class="button" type="button" id="new-only" aria-pressed="false">Csak az újak</button><button id="filter-category" class="button filter-category-picker" type="button" aria-haspopup="dialog" aria-controls="category-sheet" aria-expanded="false"><span class="filter-category-label">Alkategória<small id="filter-category-value">Összes alkategória</small></span><span class="filter-category-chevron" aria-hidden="true">›</span></button><div class="filter-actions filter-reset-only"><button class="button reset" type="reset">Szűrők törlése</button></div></div><button id="filter-done" class="button filter-done" type="button">Találatok megjelenítése</button></dialog>
 </form>
 </section>
 <section class="status-panel" aria-label="Leltár áttekintése"><article class="fresh-card"><strong id="new-count">Újdonságok</strong><small id="fresh-note">Az új tételek megnyitása</small><button type="button" class="fresh-card-action" id="open-fresh" aria-labelledby="new-count fresh-note" aria-controls="results"></button></article></section>
@@ -462,7 +470,7 @@ if(typeof document!=='undefined'){
  for(const row of data){if(row.cat==='Cipők'&&!row.model&&Object.hasOwn(shoeNamesBySku,row.title))row.model=shoeNamesBySku[row.title];}
  const byId=id=>document.getElementById(id);
  const q=byId('q'),kind=byId('kind'),sort=byId('sort'),btn=byId('new-only'),out=byId('results'),quick=byId('quick');
- let count=0,categoryTypes=[],categoryParent='',categoryScroll=0,categoryBodyTop='';
+ let count=0,categoryTypes=[],categoryParent='',categoryScroll=0,categoryBodyTop='',categoryFromFilter=false;
  const categorySheet=byId('category-sheet'),categoryOpen=byId('category-open'),categorySearch=byId('category-search'),categoryList=byId('category-list');
  const node=(name,cls,value)=>{const a=document.createElement(name);if(cls)a.className=cls;if(value!==undefined)a.textContent=value;return a};
  const opt=(value,name)=>{const o=node('option','',name);o.value=value;kind.append(o)};
@@ -535,14 +543,14 @@ if(typeof document!=='undefined'){
    const children=id=>categoryTypes.filter(t=>mainCategory(t)===id);
    const sum=(types,map)=>types.reduce((n,t)=>n+(map.get(t)||0),0);
    const active=categoryGroups.filter(g=>children(g.id).length);
-   const parent=active.find(g=>g.id===categoryParent);
+   const parent=categoryFromFilter?null:active.find(g=>g.id===categoryParent);
    const back=byId('category-back');
    back.hidden=!parent;
-   byId('category-title').textContent=parent?parent.label:'Kategóriák';
-   byId('category-summary').textContent=parent?children(parent.id).length+' alkategória · '+sum(children(parent.id),counts)+' termék':active.length+' fő kategória · '+data.length+' termék';
-   categorySearch.placeholder=parent?'Alkategória keresése…':'Kategória keresése…';
+   byId('category-title').textContent=categoryFromFilter?'Alkategória kiválasztása':parent?parent.label:'Kategóriák';
+   byId('category-summary').textContent=categoryFromFilter?categoryTypes.length+' alkategória · '+data.length+' termék':parent?children(parent.id).length+' alkategória · '+sum(children(parent.id),counts)+' termék':active.length+' fő kategória · '+data.length+' termék';
+   categorySearch.placeholder=categoryFromFilter||parent?'Alkategória keresése…':'Kategória keresése…';
    categoryList.replaceChildren();
-   function choose(value){kind.value=value;if(value===''){btn.setAttribute('aria-pressed','false');q.value='';sort.value='category';}render();closeCategory();const heading=byId('results-heading');if(heading.getBoundingClientRect().top<document.querySelector('.search-area').getBoundingClientRect().bottom)heading.scrollIntoView({block:'start',behavior:'instant'})}
+   function choose(value){kind.value=value;if(categoryFromFilter){render();closeCategory();return}if(value===''){btn.setAttribute('aria-pressed','false');q.value='';sort.value='category';}render();closeCategory();const heading=byId('results-heading');if(heading.getBoundingClientRect().top<document.querySelector('.search-area').getBoundingClientRect().bottom)heading.scrollIntoView({block:'start',behavior:'instant'})}
    function option(value,label,total,fresh,enter=null,subtitle=''){
      const b=node('button','category-option');b.type='button';
      if(enter){b.setAttribute('aria-label',label+', '+total+' termék, alkategóriák megnyitása')}
@@ -571,7 +579,12 @@ if(typeof document!=='undefined'){
      drill.addEventListener('click',()=>{categoryParent=g.id;categorySearch.value='';renderCategoryList();back.focus({preventScroll:true})});
      row.append(main);if(types.length)row.append(drill);return row;
    }
-   if(parent){
+   if(categoryFromFilter){
+     if(!needle)group('',[option('','Összes alkategória',data.length,0)]);
+     let shown=0;
+     for(const g of active){const types=children(g.id).filter(t=>!needle||normalize(t).includes(needle)||normalize(g.label).includes(needle));shown+=types.length;group(g.label,types.map(t=>typeOption(t)))}
+     if(!shown)categoryList.append(node('p','empty',needle?'Nincs ilyen alkategória.':'Nincs választható alkategória.'));
+   }else if(parent){
      const types=children(parent.id);
      const shown=types.filter(t=>normalize(t).includes(needle));
      if(!needle)group('',[option(mainCategoryPrefix+parent.id,'Összes termék ebben a kategóriában',sum(types,counts),sum(types,freshCounts))]);
@@ -595,7 +608,7 @@ if(typeof document!=='undefined'){
  byId('category-back').addEventListener('click',()=>{categoryParent='';categorySearch.value='';renderCategoryList();byId('category-close').focus({preventScroll:true})});
  categoryOpen.addEventListener('click',()=>{
    if(categorySheet.open)return;
-   categoryParent='';categorySearch.value='';renderCategoryList();
+   categoryFromFilter=false;delete categorySheet.dataset.picker;categoryParent='';categorySearch.value='';renderCategoryList();
    categoryScroll=window.scrollY;categoryBodyTop=document.body.style.top;
    document.body.style.top=-categoryScroll+'px';
    document.documentElement.classList.add('category-modal-open');
@@ -603,7 +616,9 @@ if(typeof document!=='undefined'){
    categorySheet.showModal();
  });
  function releaseCategory(){
-   if(categorySheet.open||categoryOpen.getAttribute('aria-expanded')!=='true')return;
+   if(categorySheet.open)return;
+   if(categoryFromFilter){categoryFromFilter=false;categoryParent='';delete categorySheet.dataset.picker;const trigger=byId('filter-category');trigger.setAttribute('aria-expanded','false');if(filterSheet.open)trigger.focus({preventScroll:true});return;}
+   if(categoryOpen.getAttribute('aria-expanded')!=='true')return;
    categoryParent='';
    document.documentElement.classList.remove('category-modal-open');
    document.body.style.top=categoryBodyTop;
@@ -707,7 +722,7 @@ if(typeof document!=='undefined'){
    byId('filter-count').hidden=!filterCount;
    byId('filter-count').textContent=String(filterCount);
    byId('filter-done').textContent=items.length+' találat megjelenítése';
-   byId('filter-category').textContent=kind.value?categoryLabel(kind.value):'Kategóriák';
+   byId('filter-category-value').textContent=kind.value?categoryLabel(kind.value):'Összes alkategória';
    if(searching)byId('results-heading').textContent='Keresési találatok';
    out.replaceChildren();
    if(!items.length){out.append(node('p','empty',fresh&&!count?'Ebben a pillanatképben nincs új termék.':'Nincs találat. Próbálj rövidebb keresőkifejezést vagy másik terméktípust.'));return}
@@ -740,7 +755,11 @@ if(typeof document!=='undefined'){
  filterOpen.addEventListener('click',showFilter);
  byId('filter-close').addEventListener('click',closeFilter);
  byId('filter-done').addEventListener('click',closeFilter);
- byId('filter-category').addEventListener('click',()=>{closeFilter();if(desktopMode()){desktopNav.querySelector('button[aria-pressed=true]')?.focus({preventScroll:true});}else categoryOpen.click()});
+ byId('filter-category').addEventListener('click',()=>{
+   if(!filterSheet.open||categorySheet.open)return;
+   categoryFromFilter=true;categorySheet.dataset.picker='subcategory';categoryParent='';categorySearch.value='';
+   byId('filter-category').setAttribute('aria-expanded','true');renderCategoryList();categorySheet.showModal();
+ });
  filterSheet.addEventListener('close',releaseFilter);
  filterSheet.addEventListener('cancel',e=>{e.preventDefault();closeFilter()});
  filterSheet.addEventListener('click',e=>{if(e.target===filterSheet){const r=filterSheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeFilter()}});
