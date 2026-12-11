@@ -77,6 +77,8 @@ function linkedEAN(p:any){
  const explicit=ean13(p.ean||p.gtin13||p.barcode);
  if(explicit)return explicit;
  const codes=new Set<string>();
+ for(const v of [p.title,p.model].join(" ").match(/\d+/g)||[])if(ean13(v))codes.add(v);
+ if(codes.size)return codes.size===1?[...codes][0]:"";
  for(const link of Array.isArray(p.links)?p.links:[]){
    const u=allowed(link,"page");if(!u)continue;
    for(const v of u.pathname.match(/\d+/g)||[])if(ean13(v))codes.add(v);
@@ -84,7 +86,9 @@ function linkedEAN(p:any){
  return codes.size===1?[...codes][0]:"";
 }
 function identity(p:any){
- const title=String(p.title||"").trim(), model=String(p.model||"").split(",")[0].trim();
+ const number=linkedEAN(p);
+ const clean=(v:unknown)=>String(v||"").replace(/(?:\b(?:ean(?:-?13)?|gtin|vonalkód)\s*[:#-]?\s*)?\b\d{13}\b/gi,m=>number&&m.endsWith(number)?" ":m).replace(/\s+/g," ").trim();
+ const title=clean(p.title), model=clean(p.model).split(",")[0].trim();
  // A shoe article number is more discriminating than a product-family name.
  const sku=/^[A-Z0-9]{3,12}[-/ ][A-Z0-9]{2,6}$/i.test(title)&&/\d/.test(title)&&/[a-z]/i.test(title);
  const code=article(title)||article(model);
@@ -102,7 +106,6 @@ function identity(p:any){
    if(info)raw=ordered.replace(/\b(?:ultimate|series|serie|sorozat)\s+\d{1,4}\b/gi," ").replace(/\s+/g," ").trim();
  }
  const id=norm(raw);
- const number=linkedEAN(p);
  if(number&&(!modelCode(raw)&&(!leadingModel(raw)||/^\d+\s+in\b/i.test(raw))))return {raw:number,id:number};
  const namedModel=/^[a-z][a-z0-9]{2,}\s+[a-z]{1,12}-[a-z]{2,20}\b/i.test(raw);
  return id.length>=5&&(/[0-9]/.test(id)||namedModel)&&/[a-z]/i.test(raw)&&!/^(?:\d+\s*(?:in|az|db|cm|mm|w|l|liter|x)\b)/i.test(raw)?{raw,id}:null;
@@ -187,12 +190,13 @@ async function validImage(raw:string,relative:string){
 async function fromPage(url:string,id:string,trace:string[]=[],raw=""){const r=await get(url,"page",undefined,trace);if(!r?.bytes||!r.type.includes("html")){trace.push("page unavailable: "+(allowed(url,"page")?.hostname||"unsupported")+(r?" HTTP "+r.status:""));return null;}const $=cheerio.load(new TextDecoder().decode(r.bytes));
  const candidates:string[]=[];
  const gtins=new Set<string>();
+ const linkedImages:string[]=[];
  $("script[type='application/ld+json']").each((_i,el)=>{try{for(const p of products(JSON.parse($(el).text()))){if((ean13(id)&&ean13(p.gtin13||p.gtin)===id)||productMatch(id,raw,[p.name,p.mpn,p.sku,p.model,p.productID,String(p.brand?.name||p.brand||'')+' '+String(p.name||'')],[p.brand?.name||p.brand,p.manufacturer?.name])){
    const ean=ean13(p.gtin13||p.gtin);
-   if(ean)gtins.add(ean);
+   if(ean){gtins.add(ean);if(ean===id)linkedImages.push(...images(p.image));}
    candidates.push(...images(p.image));
  }}}catch{}});
- if(gtins.size===1)trace.push("matched EAN: "+[...gtins][0]);
+
  const title=$("meta[property='og:title']").attr("content")||$("title").text();
  const heading=$("h1").first().text(),ogType=$("meta[property='og:type']").attr("content")||"";
  const canonical=$("link[rel='canonical']").attr("href")||r.url.href;
@@ -216,7 +220,19 @@ async function fromPage(url:string,id:string,trace:string[]=[],raw=""){const r=a
  const pagePath=new URL(r.url.href).pathname.toLowerCase();
  const listing=/(?:^|\/)(?:search|suche|kereses|categorysearch\.php|collections)(?:\/|$)/.test(pagePath);
 
- if(primaryMatch&&!listing&&(hasProduct||heading.trim())){
+ if(!listing&&hasProduct){
+   const micro=new Set<string>();
+   $("meta[property='product:ean'],meta[property='product:gtin'],[itemprop='gtin13'],[itemprop='gtin']").each((_i,el)=>{
+     const x=$(el),v=ean13(x.attr("content")||x.attr("value")||x.text());if(v)micro.add(v);
+   });
+   if(micro.size===1&&(primaryMatch||micro.has(id))&&$("[itemtype$='/Product']").length<=1)gtins.add([...micro][0]);
+ }
+ if(gtins.size>1){trace.push("multiple GTINs: manual review");return null;}
+ if(gtins.size===1)trace.push("matched EAN: "+[...gtins][0]);
+ if(ean13(id)&&!gtins.has(id))return null;
+ if(listing&&ean13(id)&&!linkedImages.length)return null;
+ if(linkedImages.length)candidates.splice(0,candidates.length,...linkedImages);
+ if((primaryMatch||gtins.has(id))&&!listing&&(hasProduct||heading.trim())&&!linkedImages.length){
    for(const selector of ["meta[property='og:image:secure_url']","meta[property='og:image']","meta[name='twitter:image']","link[rel='image_src']"]){const v=$(selector).attr("content")||$(selector).attr("href");if(v)candidates.push(v);}
    $("[itemprop='image'],img[data-main-image],img#landingImage,img#main-image").each((_i,el)=>{const a=$(el);const v=a.attr("content")||a.attr("data-src")||a.attr("src");if(v)candidates.push(v);});
  }
@@ -350,7 +366,7 @@ async function searchPages(raw:string,id:string,links:string[],trace:string[],at
  for(const {url,r} of pages){if(!r?.bytes||!r.type.includes("html")){trace.push("search unavailable: "+new URL(url).hostname+(r?" HTTP "+r.status:""));continue;}
  const $=cheerio.load(new TextDecoder().decode(r.bytes));if(categories.includes(url))trace.push("category links: "+r.url.hostname+" "+$("a[href]").length);
  $("a[href]").each((_i,a)=>{const href=$(a).attr("href")||"",u=allowed(href,"page",r.url.href);if(!u||u.href===r.url.href)return;let slug="";try{slug=decodeURIComponent(u.pathname)}catch{return;}if(/(?:^|\/)(?:search|suche|kereses|categorysearch\.php)(?:\/|$)/i.test(slug))return;
- if(productMatch(id,raw,[$(a).text(),$(a).attr("title"),$(a).find("img").attr("alt"),slug],[u.hostname.split(".").join(" ")]))found.add(u.href);});}
+ if((barcode&&matches(barcode,[slug,$(a).text()]))||productMatch(id,raw,[$(a).text(),$(a).attr("title"),$(a).find("img").attr("alt"),slug],[u.hostname.split(".").join(" ")]))found.add(u.href);});}
  trace.push("search product candidates: "+found.size);return [...found].slice(0,4);
 }
 // Free, bounded discovery in public product sitemaps of already approved sources.
@@ -470,7 +486,20 @@ async function find(row:any,all:any[],skipReuse=false,trace:string[]=[],attempt=
  if(/^vovvgh/.test(vov)&&((vov.endsWith("glbk")&&wordsOf([p.title,p.model].join(" ")).some(t=>["feher","white"].includes(t)))||(vov.endsWith("glw")&&wordsOf([p.title,p.model].join(" ")).some(t=>["fekete","black"].includes(t))))){
    trace.push("Eltérő szín a típusszámban és a leírásban. Ellenőrizd a terméket.");return null;
  }
+ const wanted=linkedEAN(p);
  const same=all.filter(x=>x.id!==row.id&&identity(x.product)?.id===id.id);
+ // A previously verified GTIN can identify the same item despite different titles.
+ if(wanted&&!skipReuse)for(const other of all){
+   const o=other.product;
+   if(other.id===row.id||o.image_confidence!=="exact"||ean13(o.image_ean)!==wanted||!ownPhoto(o.image_url))continue;
+   const source=allowed(o.image_source,"page");if(!source)continue;
+   const priorRaw=identity(o)?.raw||"";
+   if(article(id.raw)&&article(priorRaw)!==article(id.raw))continue;
+   const current=modelCode(id.raw),prior=modelCode(priorRaw);
+   if(current&&prior&&(norm(current.code)!==norm(prior.code)||norm(current.brand)!==norm(prior.brand)))continue;
+   const photo=await validImage(o.image_url,source.href);
+   if(photo)return {image_url:photo.url,image_source:source.href,image_ean:wanted,image_confidence:"exact",image_method:"verified-ean",image_width:photo.width,image_height:photo.height,image_score:99};
+ }
  if(!skipReuse)for(const other of same){const o=other.product;
  const required=linkedEAN(p);
  if(required&&required!==ean13(o.image_ean||o.ean||o.gtin13))continue;if(o.image_url&&o.image_source&&!["representative","generated"].includes(o.image_confidence)){const image=allowed(o.image_url,"image"),source=allowed(o.image_source,"page");if(image&&source){const exactLink=Array.isArray(p.links)&&p.links.includes(o.image_source);if(o.image_confidence!=="exact"&&!exactLink)continue;const verified=await validImage(image.href,source.href);if(verified)return {image_url:verified.url,image_source:source.href,image_confidence:"exact",image_method:"catalog-reuse",image_width:verified.width,image_height:verified.height,image_score:98};}}}
