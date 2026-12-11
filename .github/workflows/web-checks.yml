@@ -1,15 +1,8 @@
-name: Inventory sync
+name: Web application checks
 on:
-  workflow_dispatch:
-    inputs:
-      source:
-        description: Legacy trigger
-        type: choice
-        options: [manual, cron-job.org, image-backfill]
-        default: manual
   push:
     branches: [main]
-    paths: ['index.html','owner.html','sw.js','.github/workflows/inventory-sync.yml']
+    paths: ['index.html','owner.html','sw.js','.github/workflows/web-checks.yml']
 permissions:
   contents: read
 jobs:
@@ -32,5 +25,3 @@ jobs:
                       subprocess.run(['node','--check',f.name],check=True)
           subprocess.run(['node','--check','sw.js'],check=True)
           PY
-      - name: Legacy import disabled
-        run: echo "Supabase is the authoritative catalogue. Google import and SerpAPI backfill disabled to prevent overwrites."

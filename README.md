@@ -7,3 +7,6 @@ A private trigger increments public.leltar25_revision after any catalogue mutati
 
 ## 4.2 Google sheet remains primary
 Supabase Cron invokes leltar25-sheet-sync every minute; authenticated server-side import reconciles sheet rows transactionally. Existing manually added rows and archive decisions are retained. Removed sheet rows are hidden from public view. Realtime notifications are sent after changed rows. Legacy GitHub workflow no longer imports Google data. Image-search automation is still paused.
+
+## Legacy automation retired
+Supabase Cron is the only Google inventory scheduler. The old GitHub inventory and isolated test workflows are removed from .github/workflows; the code and historical snapshots remain available as backups. Web checks run only on code changes. External cron-job.org may be disabled in its own dashboard; its old GitHub dispatch targets no longer exist on main. SerpAPI is retained for possible future image enrichment, but is not called by current sync.
