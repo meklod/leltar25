@@ -8,6 +8,10 @@ const dbHeaders={apikey:key,Authorization:"Bearer "+key,"Content-Type":"applicat
 const bot="Leltar25ImageBot";
 const pageDomains="11teamsports.hu allegro.hu arukereso.hu vevor.com grx.hu hldirect.co interlook.eu joom.com kaldiker.hu mawaa.de mirevaldo.com ortorex.hu berlingerhaus.com skstore.eu sportano.hu thesolesupplier.co.uk top4running.hu top4sport.hu vivax.com vivosun.com vovtrade.com warsawsneakerstore.com alarmkucko.hu alza.hu amazon.co.uk amazon.com amazon.com.be amazon.de amazon.ie amazon.it amazon.sg bauknecht.de bauknecht.ch beko.com conrad.hu deschouwwitgoed.nl desertcart.hu emag.hu euronics.de exclusivepen.eu footshop.hu fruugo.hu hevesimuszaki.hu maxx-world.de mediamarkt.at mediamarkt.de mediamarkt.hu medimax.de nextdirect.com otto.de profiprotekt.hu se.com sportinn.com.tr thestreets.hu vinted.hu xupe.hu moebelplus.de bosch-home.com siemens-home.bsh-group.com geizhals.de bosch-home.at bosch-home.pl bosch-home.ro bosch-home.bg geizhals.at idealo.de diomi.hu butoraid.hu diablochairs.com biano.hu lampak.hu siemens-home.bsh-group.com nike.com adidas.com".split(" ");
 const imageHosts="48y9ftle.cdn.imgeng.in asset.conrad.com assets.mmsrg.com atmultibrand.vtexassets.com bakistore.hu bancros-products-images.s3.eu-north-1.amazonaws.com bauknechtde.vtexassets.com bucket-berlinger.appforge.hu cdn.electronicpartner.io cdn.expert.de cdn.shopify.com cdn.sneakshero.com cdn.xupe.hu digitalassets-cdn.thron.com download.se.com files.refurbed.com grailify.com greatcallathletics.com gzhls.at image.goat.com image.next.vivosun.com imagedelivery.net images2.wagcdn.com img.moebelplus.de karnam.store kobra.odkarla.cz m.media-amazon.com media.s-bol.com media3.bsh-group.com protekt.cdn.shoprenter.hu res.cloudinary.com samus.ro sonoff.tech static.ftshp.digital static.nike.com static.shiekh.com statics.whentocop.fr web-res.midea.com www.alarmkucko.hu www.bbbranded.com www.buzzsneakers.hu www.bzronline.com www.eurotech.ee www.executivepensdirect.com www.jdsports.hu www.nike.qa www.parrotuncle.co.uk www.shoppingfever.de www.snipesusa.com www.sportvision.bg www.usatobusiness.it i.otto.de images.otto.de img.alza.cz img.alza.hu media3.bosch-home.com media3.siemens-home.bsh-group.com sitefleet.banhidaycdn.hu".split(" ");
+// Only project-admin configured hostnames extend the network allowlist, never arbitrary search results.
+const extraHosts=(name:string)=>(Deno.env.get(name)||"").toLowerCase().split(/[\s,]+/).filter(h=>/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)&&!/\.(?:local|internal|localhost|test|invalid)$/.test(h));
+pageDomains.push(...extraHosts("LELTAR25_SEARCH_PAGE_HOSTS"));
+imageHosts.push(...extraHosts("LELTAR25_SEARCH_IMAGE_HOSTS"));
 function allowed(raw:string,kind:"page"|"image",relative?:string):URL|null{
  try{const u=new URL(raw,relative);if(u.protocol!=="https:"||u.port||u.username||u.password||u.href.length>2500)return null;
  const h=u.hostname.toLowerCase(),page=pageDomains.some(d=>h===d||h==="www."+d||(["arukereso.hu","vevor.com","berlingerhaus.com"].includes(d)&&h.endsWith("."+d)));
@@ -125,6 +129,39 @@ async function searchPages(raw:string,id:string,links:string[],trace:string[]){
  if(productMatch(id,raw,[$(a).text(),$(a).attr("title"),$(a).find("img").attr("alt"),slug],[u.hostname.split(".").join(" ")]))found.add(u.href);});}
  trace.push("search product candidates: "+found.size);return [...found].slice(0,4);
 }
+// Optional operator-controlled SearXNG. No commercial search API key required.
+function searchEndpoint(){try{const u=new URL(Deno.env.get("LELTAR25_SEARXNG_URL")||"");if(u.protocol!=="https:"||u.username||u.password||u.port||u.search||u.hash||!/(?:[a-z0-9-]+\.)+[a-z]{2,63}$/i.test(u.hostname))return null;u.pathname=u.pathname.replace(/\/+$/,"")+"/search";return u;}catch{return null;}}
+function webCandidates(data:any,raw:string,id:string,trace:string[]){
+ const found=new Set<string>(),unknown=new Set<string>();
+ for(const hit of (Array.isArray(data?.results)?data.results:[]).slice(0,30)){
+ if(typeof hit?.url!=="string")continue;
+ let slug="";try{slug=decodeURIComponent(new URL(hit.url).pathname)}catch{continue;}
+ if(!productMatch(id,raw,[hit.title,slug]))continue;
+ const u=allowed(hit.url,"page");
+ if(u){if(!/(?:^|\/)(?:search|suche|kereses|categorysearch\.php|collections)(?:\/|$)/i.test(u.pathname))found.add(u.href);}
+ else{try{const host=new URL(hit.url).hostname;if(/^[a-z0-9.-]{1,253}$/i.test(host))unknown.add(host);}catch{}}
+ }
+ if(unknown.size)trace.push("web sources need review: "+[...unknown].slice(0,5).join(", "));
+ return [...found].slice(0,4);
+}
+async function webSearch(raw:string,id:string,trace:string[]){
+ const endpoint=searchEndpoint();if(!endpoint){trace.push("web search not configured: SearXNG");return [];}
+ const found=new Set<string>();
+ // Only product identity is sent, never stock counts, prices, account or customer data.
+ for(const term of searchTerms(raw).slice(0,2)){
+ try{const u=new URL(endpoint.href);u.searchParams.set("q",term.slice(0,200));u.searchParams.set("format","json");u.searchParams.set("language","hu-HU");u.searchParams.set("categories","general");
+ const headers:Record<string,string>={Accept:"application/json","User-Agent":bot};const access=Deno.env.get("LELTAR25_SEARXNG_TOKEN");if(access)headers.Authorization="Bearer "+access;
+ const res=await fetch(u,{headers,redirect:"error",signal:AbortSignal.timeout(7000)});
+ if(!res.ok||!res.headers.get("content-type")?.includes("json")){trace.push("web search unavailable: HTTP "+res.status);await res.body?.cancel();break;}
+ if(!res.body){trace.push("web search empty response");break;}
+ const reader=res.body.getReader(),decoder=new TextDecoder();let size=0,body="";
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>1000000){await reader.cancel();throw Error("response too large");}body+=decoder.decode(value,{stream:true});}body+=decoder.decode();}finally{reader.releaseLock();}
+ for(const url of webCandidates(JSON.parse(body),raw,id,trace))found.add(url);
+ if(found.size>=3)break;
+ }catch{trace.push("web search unavailable: request or response error");break;}
+ }
+ trace.push("web search candidates: "+found.size);return [...found].slice(0,4);
+}
 async function rpc(name:string,body:any){const r=await fetch(base+"/rest/v1/rpc/"+name,{method:"POST",headers:dbHeaders,body:JSON.stringify(body)});if(!r.ok)throw Error("RPC "+r.status);return r.json();}
 async function rows(){const all:any[]=[];for(let offset=0;;offset+=500){const r=await fetch(base+"/rest/v1/leltar25_products?select=id,product,updated_at,archived&archived=eq.false&sheet_present=eq.true&order=id&limit=500&offset="+offset,{headers:dbHeaders});if(!r.ok)throw Error("Catalog "+r.status);const batch=await r.json();all.push(...batch);if(batch.length<500)return all;}}
 function illustrative(p:any){return ["representative","generated"].includes(p.image_confidence);}
@@ -139,19 +176,24 @@ async function find(row:any,all:any[],skipReuse=false,trace:string[]=[]){const p
  const alternatives=(await searchPages(id.raw,id.id,[...links,...learned],trace)).filter(u=>!direct.includes(u));
  const hits=await Promise.all(alternatives.slice(0,3).map(u=>fromPage(u,id.id,trace,id.raw)));
  const usable=hits.filter(x=>x!==null);if(usable.length>1)trace.push("independently matched pages: "+usable.length);
- return usable[0]||null;
+ if(usable.length)return usable[0];
+ const webUrls=(await webSearch(id.raw,id.id,trace)).filter(u=>!direct.includes(u)&&!alternatives.includes(u));
+ const webHits=await Promise.all(webUrls.slice(0,3).map(u=>fromPage(u,id.id,trace,id.raw)));
+ const best=webHits.filter(x=>x!==null).sort((a,b)=>Number(b?.image_score||0)-Number(a?.image_score||0))[0];
+ return best?{...best,image_method:"web-search"}:null;
 }
 async function save(row:any,result:any){const q=new URLSearchParams({id:"eq."+row.id,archived:"eq.false",sheet_present:"eq.true",updated_at:"eq."+row.updated_at});if(row.product.image_url)q.set("product->>image_url","eq."+row.product.image_url);else q.set("or","(product->>image_url.is.null,product->>image_url.eq.)");
  const r=await fetch(base+"/rest/v1/leltar25_products?"+q,{method:"PATCH",headers:{...dbHeaders,Prefer:"return=representation"},body:JSON.stringify({product:{...row.product,...result},updated_at:new Date().toISOString()})});if(!r.ok)throw Error("Save "+r.status);return (await r.json()).length===1;}
 async function fingerprint(p:any){const input=JSON.stringify([p.title||"",p.model||"",p.cat||"",p.links||[],p.lookup_url||"",p.image_url||"",p.image_confidence||""]);const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(input)));return Array.from(hash,x=>x.toString(16).padStart(2,"0")).join("");}
 async function attempts(){const out:any[]=[];for(let offset=0;;offset+=500){const r=await fetch(base+"/rest/v1/leltar25_image_attempts?select=product_id,fingerprint,attempts,last_attempt,next_attempt,status&order=product_id&limit=500&offset="+offset,{headers:dbHeaders});if(!r.ok)throw Error("Retry queue "+r.status);const batch=await r.json();out.push(...batch);if(batch.length<500)return new Map(out.map(a=>[a.product_id,a]));}}
-async function record(id:string,fp:string,count:number,status:string,trace:string[],mode="health"){const hours=status==="not_found"?(mode==="missing"?(count<=5?1/60:Math.min(168,Math.pow(2,Math.min(count-6,10))*5/60)):Math.min(168,Math.pow(2,Math.min(count-1,8)))):status==="error"?(mode==="missing"&&count<=5?1/60:1):status==="healthy"?168:status==="unverified"?72:status==="broken"?24:0;const now=new Date();const r=await fetch(base+"/rest/v1/leltar25_image_attempts?on_conflict=product_id",{method:"POST",headers:{...dbHeaders,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({product_id:id,fingerprint:fp,attempts:count,last_attempt:now.toISOString(),next_attempt:new Date(now.getTime()+hours*3600000).toISOString(),status,trace:trace.slice(0,16)})});if(!r.ok)throw Error("Retry record "+r.status);}
+async function record(id:string,fp:string,count:number,status:string,trace:string[],mode="health"){const hours=status==="not_found"?(mode==="missing"?(count<=5?1/60:Math.min(168,Math.pow(2,Math.min(count-6,10))*5/60)):Math.min(168,Math.pow(2,Math.min(count-1,8)))):status==="error"?(mode==="missing"&&count<=5?1/60:1):status==="healthy"?168:status==="unverified"?72:status==="broken"?24:0;const now=new Date();const r=await fetch(base+"/rest/v1/leltar25_image_attempts?on_conflict=product_id",{method:"POST",headers:{...dbHeaders,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({product_id:id,fingerprint:fp,attempts:count,last_attempt:now.toISOString(),next_attempt:new Date(now.getTime()+hours*3600000).toISOString(),status,trace:trace.slice(-24)})});if(!r.ok)throw Error("Retry record "+r.status);}
 Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not allowed",{status:405});const token=req.headers.get("x-leltar25-cron")||"";if(token.length!==64)return new Response("Forbidden",{status:403});try{if(await rpc("leltar25_check_import_token",{p_token:token})!==true)return new Response("Forbidden",{status:403});
  const body=await req.json().catch(()=>({})),all=await rows();const dry=body.dry_run===true;
  const missing=all.filter(x=>!String(x.product.image_url||"").trim()&&identity(x.product));
  const upgrades=all.filter(x=>illustrative(x.product)&&identity(x.product));
  const checks=all.filter(x=>x.product.image_url&&!illustrative(x.product)&&allowed(x.product.image_url,"image"));const target=dry&&typeof body.test_id==="string"?all.find(x=>x.id===body.test_id):null;
  if(dry&&!target)return Response.json({status:"no_test_target",missing:missing.length});
+ if(dry&&body.web_search_test===true&&target){const id=identity(target.product),trace:string[]=[];const urls=id?await webSearch(id.raw,id.id,trace):[];return Response.json({status:"ok",web_search_configured:!!searchEndpoint(),candidates:urls,trace});}
  const queue=await attempts();const candidates=await Promise.all([...missing,...upgrades.filter(x=>x.product.image_url),...checks].map(async row=>{const fp=await fingerprint(row.product),old=queue.get(row.id),same=old?.fingerprint===fp;const mode=!row.product.image_url?"missing":illustrative(row.product)?"upgrade":"health";return {row,fp,mode,count:same?old.attempts:0,due:same?Date.parse(old.next_attempt):0,previous:same?old.status:""};}));
  const priority={missing:0,upgrade:1,health:2};const ready=candidates.filter(x=>x.due<=Date.now()).sort((a,b)=>priority[a.mode as keyof typeof priority]-priority[b.mode as keyof typeof priority]||a.due-b.due||a.count-b.count||a.row.id.localeCompare(b.row.id));
  const selected=target?[{row:target,fp:await fingerprint(target.product),count:0,previous:"",mode:body.health===true?"health":illustrative(target.product)?"upgrade":"missing"}]:ready.slice(0,1);
