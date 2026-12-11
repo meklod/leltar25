@@ -785,7 +785,7 @@ if(typeof document!=='undefined'){
  let lastSync=Date.parse(embeddedMeta.updated_at)||0, syncBusy=false,lastTry=0,localSaved=null,health=null,lookup=embeddedMeta.shoe_lookup||{},syncNote='beépített pillanatkép',healthScroll=0,healthBodyTop='';
  function isFresh(row,stamp,now=Date.now()){
    const since=Date.parse(row.new_since||'')||(row.new?stamp:0);
-   return !!since&&now>=since&&now-since<86400000;
+   return !!since&&now>=since&&now-since<14*86400000;
  }
  function prepareItems(items,stamp){
    return items.map(x=>({...x,new:isFresh(x,stamp),model:x.model||(x.cat==='Cipők'&&Object.hasOwn(shoeNamesBySku,x.title)?shoeNamesBySku[x.title]:'')}));
