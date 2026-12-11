@@ -483,7 +483,7 @@ body:has(#imageEngineDialog[open]){overflow:hidden}
 </head>
 <body>
 <header><div class="header-inner"><div class="brandbar"><div class="brandmark" aria-hidden="true"><img src="./leltar-icon-192.png" alt="" width="44" height="44"></div><div class="brandtext"><span class="eyebrow">Termékkatalógus</span><span class="brandsub">Tulajdonosi termékkezelő</span></div><button id="tone-toggle" class="button" type="button" aria-label="Világos vagy sötét megjelenés váltása"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg><span>Világos</span></button></div><h1>Termékkezelő</h1><a href="./" class="button" style="display:inline-flex;margin:.35rem 0 .65rem;text-decoration:none">‹ Vissza a katalógushoz</a><div id="owner-menu" hidden class="owner-toolbar"><button id="add" class="button primary">＋ Új termék</button><button id="manageCategories" class="button">Fő kategóriák kezelése</button><button id="archive-toggle" class="button" aria-pressed="false">Archívum</button><button id="reload" class="button">Frissítés</button><button id="imageEngineOpen" class="button" type="button">Intelligens képkereső</button><button id="accountSettings" class="button">Belépési adatok</button><button id="logout" class="button">Kijelentkezés</button><input id="archives" type="checkbox" hidden></div><p id="status" role="status"></p></div></header>
-<div id="login-shell" class="owner-login-shell"><form id="login" autocomplete="off"><h2 id="loginTitle">Tulajdonosi bejelentkezés</h2><p>Csak az előzetesen engedélyezett tulajdonos kezelheti a termékeket.</p><div class="fields"><label>Felhasználónév<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required></label><label>Jelszó<input id="password" type="password" autocomplete="new-password" value="" autocapitalize="none" spellcheck="false" required></label><label id="firstPassLabel" hidden>Saját jelszó az első belépés után<input id="firstPass" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label></div><p><button class="primary" type="submit">Bejelentkezés</button></p></form></div><main id="manage" hidden>
+<div id="login-shell" class="owner-login-shell"><form id="login" autocomplete="off"><h2 id="loginTitle">Tulajdonosi bejelentkezés</h2><p>Ezen az eszközön bejelentkezve maradsz. Közös eszközön használat után jelentkezz ki.</p><div class="fields"><label>Felhasználónév<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required></label><label>Jelszó<input id="password" type="password" autocomplete="new-password" value="" autocapitalize="none" spellcheck="false" required></label><label id="firstPassLabel" hidden>Saját jelszó az első belépés után<input id="firstPass" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label></div><p><button class="primary" type="submit">Bejelentkezés</button></p></form></div><main id="manage" hidden>
 <aside id="desktop-categories" aria-label="Asztali termékkategóriák"><div class="desktop-nav-head"><strong>Fő kategóriák</strong><small id="desktop-category-summary"></small></div><nav id="desktop-category-list" aria-label="Fő- és alkategóriák"></nav></aside>
 <section class="search-area" aria-label="Kereső és szűrők">
 <form id="filters" role="search">
@@ -1005,18 +1005,95 @@ const $=id=>document.getElementById(id);
 let session=null,rows=[],editing=null,busy=false;
 const msg=s=>$('status').textContent=s;
 function safeURL(v,httpsOnly=false){if(!v)return '';try{let u=new URL(v);if(u.username||u.password||!(httpsOnly?u.protocol==='https:':['https:','http:'].includes(u.protocol)))throw Error();return u.href}catch(e){throw Error('Érvénytelen URL. A képhez HTTPS hivatkozás szükséges.')}}
-async function api(path,opts={}){
+const ownerKey='leltar25:owner:refresh:v1';
+let renewing=null,authEpoch=0,remembered=false,restorePending=false;
+function readOwnerToken(){try{return localStorage.getItem(ownerKey)||''}catch{return ''}}
+function rememberOwner(){
+ try{localStorage.setItem(ownerKey,session.refresh_token);remembered=true}
+ catch{remembered=false;try{localStorage.removeItem(ownerKey)}catch{}}
+}
+function validOwnerSession(value){
+ if(!value?.user?.id||!value.access_token||!value.refresh_token)throw Error('Érvénytelen munkamenet.');
+ value.expires_at=Number(value.expires_at)||Math.floor(Date.now()/1000)+Number(value.expires_in||3600);
+ return value;
+}
+async function requestOwner(path,opts={},token=''){
  const headers={apikey:SB_KEY,'Content-Type':'application/json',...(opts.headers||{})};
- if(session)headers.Authorization='Bearer '+session.access_token;
+ if(token)headers.Authorization='Bearer '+token;
  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),opts.body instanceof Blob?60000:15000);
- let r,body;try{r=await fetch(SB_URL+path,{...opts,headers,cache:'no-store',signal:ctrl.signal});const raw=await r.text();try{body=raw?JSON.parse(raw):null}catch(e){body=null}}finally{clearTimeout(timeout)}
- if(!r.ok){if(r.status===401&&session){signOut();throw Error('A bejelentkezés lejárt. Jelentkezz be újra.')}throw Error(r.status===403?'Nincs megfelelő tulajdonosi jogosultság.':(body?.msg||body?.message||body?.error_description||('Szerverhiba: '+r.status)))}
+ let r,body;try{r=await fetch(SB_URL+path,{...opts,headers,cache:'no-store',signal:ctrl.signal});const raw=await r.text();try{body=raw?JSON.parse(raw):null}catch{body=null}}finally{clearTimeout(timeout)}
+ if(!r.ok)throw Object.assign(Error(r.status===403?'Nincs megfelelő tulajdonosi jogosultság.':(body?.msg||body?.message||body?.error_description||('Szerverhiba: '+r.status))),{status:r.status});
  return body;
 }
-function signOut(){$('reviewList').replaceChildren();$('reviewList')._signature=null;if($('imageEngineDialog').open)$('imageEngineDialog').close();$('imageEngineLog').replaceChildren();$('imageEngineStats').textContent='';closeMobileSheet(mobileDetailSheet);closeMobileSheet(mobileOwnerSheet);if($('accountDialog').open)$('accountDialog').close();session=null;rows=[];data=[];kind.replaceChildren();desktopNav.replaceChildren();categoryList.replaceChildren();desktopSignature='';$('manage').hidden=true;$('owner-menu').hidden=true;$('login').hidden=false;$('archives').checked=false;$('archive-toggle').setAttribute('aria-pressed','false');if($('categoryManager').open)$('categoryManager').close();$('password').value='';if($('modal').open)$('modal').close();$('results').replaceChildren()}
+function renewOwner(previous){
+ if(renewing)return renewing;
+ const epoch=authEpoch;
+ const rotate=async()=>{
+   if(epoch!==authEpoch)throw Error('A munkamenet megszűnt.');
+   if(previous&&session&&session.access_token!==previous)return;
+   const refresh=remembered?readOwnerToken():session?.refresh_token;
+   if(!refresh){signOut();throw Error('Jelentkezz be újra.')}
+   let next;
+   try{next=validOwnerSession(await requestOwner('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:refresh})}))}
+   catch(e){
+     if(epoch===authEpoch&&[400,401,403].includes(e.status)&&(!remembered||readOwnerToken()===refresh)){
+       signOut();throw Error('A bejelentkezés lejárt. Jelentkezz be újra.')
+     }
+     throw e
+   }
+   if(epoch!==authEpoch||(remembered&&readOwnerToken()!==refresh))throw Error('A munkamenet megváltozott.');
+   if(session&&session.user.id!==next.user.id){signOut(false);throw Error('A fiók megváltozott.')}
+   session=next;rememberOwner();
+ };
+ renewing=(navigator.locks?.request?navigator.locks.request(ownerKey,rotate):rotate()).finally(()=>{renewing=null});
+ return renewing;
+}
+async function api(path,opts={}){
+ if(!session)return requestOwner(path,opts);
+ const epoch=authEpoch;
+ if(session.expires_at*1000<Date.now()+60000)await renewOwner(session.access_token);
+ for(let n=0;n<2;n++){
+   if(!session||authEpoch!==epoch)throw Error('A munkamenet megszűnt.');
+   const access=session.access_token;
+   try{
+     const result=await requestOwner(path,opts,access);
+     if(epoch!==authEpoch)throw Error('A munkamenet megszűnt.');
+     return result;
+   }catch(e){
+     if(e.status!==401||epoch!==authEpoch||path.startsWith('/functions/'))throw e;
+     if(n){signOut();throw Error('Jelentkezz be újra.')}
+     await renewOwner(access);
+   }
+ }
+}
+async function enterOwner(){
+ const member=await api('/rest/v1/leltar25_owners?select=user_id').catch(e=>{if(e.status===403)signOut();throw e});
+ if(!session||!member?.some(x=>x.user_id===session.user.id)){signOut();throw Error('Ehhez a fiókhoz nincs Termékkatalógus tulajdonosi jogosultság.')}
+ rememberOwner();
+ await load();
+ $('login').hidden=true;$('manage').hidden=false;$('owner-menu').hidden=false;
+ msg(remembered?'Bejelentkezve.':'A böngésző nem engedi a bejelentkezés megjegyzését.');
+}
+function restoreOwner(){
+ if(activation||session||busy||!readOwnerToken())return;
+ run(async()=>{
+  remembered=true;restorePending=false;$('login').hidden=true;msg('Bejelentkezés visszaállítása…');
+  try{await renewOwner();await enterOwner()}
+  catch(e){
+   signOut(false);
+   if(readOwnerToken()){restorePending=true;msg('Nem sikerült kapcsolódni. Újracsatlakozáskor ismét megpróbáljuk.')}
+   else throw e;
+  }
+ });
+}
+window.addEventListener('online',()=>{if(restorePending)restoreOwner()});
+window.addEventListener('storage',e=>{
+ if((e.key===ownerKey||e.key===null)&&remembered&&!readOwnerToken())signOut(false);
+});
+function signOut(clear=true){authEpoch++;remembered=false;restorePending=false;if(clear){try{localStorage.removeItem(ownerKey)}catch{}}$('reviewList').replaceChildren();$('reviewList')._signature=null;if($('imageEngineDialog').open)$('imageEngineDialog').close();$('imageEngineLog').replaceChildren();$('imageEngineStats').textContent='';closeMobileSheet(mobileDetailSheet);closeMobileSheet(mobileOwnerSheet);if($('accountDialog').open)$('accountDialog').close();session=null;rows=[];data=[];kind.replaceChildren();desktopNav.replaceChildren();categoryList.replaceChildren();desktopSignature='';$('manage').hidden=true;$('owner-menu').hidden=true;$('login').hidden=false;$('archives').checked=false;$('archive-toggle').setAttribute('aria-pressed','false');if($('categoryManager').open)$('categoryManager').close();$('password').value='';if($('modal').open)$('modal').close();$('results').replaceChildren()}
 async function run(fn){if(busy)return;busy=true;const buttons=[...document.querySelectorAll('button:not(:disabled)')];buttons.forEach(b=>b.disabled=true);try{await fn()}catch(e){msg(e.message||'Sikertelen művelet.');if($('modal').open)$('editorStatus').textContent=e.message;if($('accountDialog').open)$('accountStatus').textContent=e.message;if($('categoryManager').open)$('categoryManageStatus').textContent=e.message}finally{busy=false;buttons.forEach(b=>b.disabled=false);if($('archives').checked){sort.disabled=true;btn.disabled=true;byId('mobile-new').disabled=true}}}
 $('password').value='';
-window.addEventListener('pageshow',()=>{if(!session&&!$('login').hidden)$('password').value=''});
+window.addEventListener('pageshow',()=>{if(remembered&&!readOwnerToken())signOut(false);if(!session&&!$('login').hidden)$('password').value=''});
 let imageEngineTimer=0,imageEngineMinute=-1,imageEnginePending=0,imageEngineGeneration=0,imageEngineLoading=false;
 function stopImageEngineTimer(){clearInterval(imageEngineTimer);clearTimeout(imageEnginePending);imageEngineTimer=0;imageEnginePending=0;imageEngineMinute=-1;imageEngineGeneration++}
 function tickImageEngine(){
@@ -1130,8 +1207,14 @@ $('login').addEventListener('submit',e=>{e.preventDefault();run(async()=>{try{co
   await account({action:'activate',key:activation,username,currentPassword:password,newPassword:$('firstPass').value});
   password=$('firstPass').value;activation=null;$('firstPass').value='';$('firstPass').required=false;$('firstPassLabel').hidden=true;$('loginTitle').textContent='Tulajdonosi bejelentkezés';
  }
- session=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:username+domain,password})});if(!session?.access_token)throw Error('Sikertelen bejelentkezés');const member=await api('/rest/v1/leltar25_owners?select=user_id');if(!member?.some(x=>x.user_id===session.user.id))throw Error('Ehhez a fiókhoz nincs Termékkatalógus tulajdonosi jogosultság.');$('login').hidden=true;$('manage').hidden=false;$('owner-menu').hidden=false;await load();msg('Bejelentkezve.');await cleanupUnusedPhotos()}catch(e){signOut();throw e}finally{$('password').value=''}})});
-$('logout').onclick=()=>run(async()=>{try{await api('/auth/v1/logout',{method:'POST'})}finally{signOut();msg('Kijelentkezve.')}});
+ session=validOwnerSession(await requestOwner('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:username+domain,password})}));
+ await enterOwner();
+ await cleanupUnusedPhotos();
+ }catch(e){if(!$('manage').hidden)throw e;signOut(false);throw e}finally{$('password').value=''}})});
+$('logout').onclick=()=>run(async()=>{
+ const access=session?.access_token;signOut();msg('Kijelentkezve.');
+ if(access)try{await requestOwner('/auth/v1/logout?scope=local',{method:'POST'},access)}catch{msg('Ezen az eszközön kijelentkeztél. A szerver nem igazolta vissza a kijelentkezést.')}
+});
 async function load(){const all=[];for(let offset=0;;offset+=500){const page=await api('/rest/v1/leltar25_products?select=id,product,archived,sheet_present,created_at,archived_at&order=created_at.desc,id.asc&limit=500&offset='+offset);if(!Array.isArray(page))throw Error('Érvénytelen katalógus');all.push(...page);if(page.length<500)break}
  const configs=await api('/rest/v1/leltar25_category_config?id=eq.1&select=config,version');if(!configs?.length)throw Error('Kategóriabeállítás nem elérhető');
  rows=all;configVersion=Number(configs[0].version);applyCategoryConfig(configs[0].config);desktopSignature='';
@@ -1362,6 +1445,7 @@ $('cancel').onclick=closeEditor;$('add').onclick=()=>openEditor(null);$('reload'
  $('health-close').onclick=()=>$('health-sheet').close();$('health-refresh').onclick=()=>{$('health-sheet').close();$('health-open').click()};
  $('pwa-status').textContent='Tulajdonosi felület · Supabase';$('inventory-sync-status').textContent='A termékek mentéskor frissülnek.';
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!busy&&!$('modal').open&&!$('categoryManager').open&&!$('accountDialog').open&&!mobileDetailSheet.open&&!mobileOwnerSheet.open)run(load)});
+ restoreOwner();
  setInterval(()=>{if(session&&!busy&&!document.hidden&&!$('modal').open&&!$('categoryManager').open&&!$('accountDialog').open&&!mobileDetailSheet.open&&!mobileOwnerSheet.open)run(load)},60000);
 
 }
